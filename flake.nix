@@ -66,8 +66,8 @@
     iohk-nix-ng.url = "github:input-output-hk/iohk-nix";
 
     # For tmp local testing pins
-    cardano-faucet.url = "github:input-output-hk/cardano-faucet";
-    cardano-faucet-leios.url = "github:input-output-hk/cardano-faucet/leios-prototype";
+    cardano-faucet.url = "github:sgillespie/cardano-faucet/leios-prototype";
+    # cardano-faucet-leios.url = "github:input-output-hk/cardano-faucet/leios-prototype";
     # cardano-node-11-2-3.url = "github:IntersectMBO/cardano-node/11.2.3";
     blockperf.url = "github:johnalotoski/blockperf/jl/ccfg";
 
