@@ -12812,15 +12812,16 @@
         "sodium": "sodium_20"
       },
       "locked": {
-        "lastModified": 1793669181,
-        "narHash": "sha256-wVSyFwCZ/gCIuXyZZ8mE4q6GuXee544EZFM/Yasf5Kg=",
+        "lastModified": 1796410215,
+        "narHash": "sha256-QX4hUXfc8trYIU3jijqHPiPn0LOgvzxlPq9b6IOn1aQ=",
         "owner": "input-output-hk",
         "repo": "iohk-nix",
-        "rev": "dc79d0c8a9edbe5050e872e99023d64504caecc0",
+        "rev": "09d646aa20116142ddcf3fa3523d06daa113435c",
         "type": "github"
       },
       "original": {
         "owner": "input-output-hk",
+        "ref": "leios-respin-w49",
         "repo": "iohk-nix",
         "type": "github"
       }
