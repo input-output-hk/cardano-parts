@@ -466,7 +466,7 @@ in
 
           credential-manager-release = "IntersectMBO-credential-manager-0-1-5-0-ba221bd";
           dbsync-release = "input-output-hk-cardano-db-sync-13-8-0-0-ccb9c0f";
-          dbsync-pre-release = "input-output-hk-cardano-db-sync-13-8-0-0-ccb9c0f";
+          dbsync-pre-release = "input-output-hk-cardano-db-sync-13-9-0-0-c49b726";
 
           # faucet = caPkgs."\"cardano-faucet:exe:cardano-faucet\"-input-output-hk-cardano-faucet-11-0a-829b8de";
           faucet = localFlake.inputs.cardano-faucet.packages.x86_64-linux."cardano-faucet:exe:cardano-faucet";
@@ -478,7 +478,7 @@ in
           # metadata-pkg = pkg: localFlake.inputs.cardano-metadata-service.packages.${system}.${pkg};
 
           mithril-release = "input-output-hk-mithril-2642-0-e85df3d";
-          mithril-pre-release = "input-output-hk-mithril-unstable-e50bd4e";
+          mithril-pre-release = "input-output-hk-mithril-unstable-9a5abbb";
 
           node-release = pkg: caPkgs."${pkg}-input-output-hk-cardano-node-11-1-3-938cba9";
           # node-release = pkg: localFlake.inputs.cardano-node-11-1-3.packages.x86_64-linux.${pkg};
