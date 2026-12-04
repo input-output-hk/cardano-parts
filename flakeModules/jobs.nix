@@ -2610,7 +2610,10 @@ in {
               fi
 
               if [[ "$ACTION" =~ ^(create-constitution|create-protocol-parameters-update|create-treasury-withdrawal)$ ]]; then
-                # The CONSTITUTION_SCRIPT hash should match the calculated policyId hash of the --proposal-script-file arg
+                # For create-constitution, this declares the new guardrails hash;
+                # the new script is not executed when submitting the proposal.
+                # For parameter updates and treasury withdrawals, the script must
+                # match the current constitution and is also supplied as a witness.
                 if [ -n "''${SCRIPT_FILE:-}" ]; then
                   CONSTITUTION_SCRIPT=$("''${CARDANO_CLI_NO_ERA[@]}" latest transaction policyid --script-file "$SCRIPT_FILE")
                 else
@@ -2640,7 +2643,8 @@ in {
 
             TXIN=$(jq -r '(to_entries | sort_by(.value.value.lovelace) | reverse)[0].key' <<< "$UTXO")
 
-            if [ -n "''${USE_GUARDRAILS:-}" ] && [[ "$ACTION" =~ ^(create-constitution|create-protocol-parameters-update|create-treasury-withdrawal)$ ]]; then
+            # Only these actions execute guardrails and need script collateral.
+            if [ -n "''${USE_GUARDRAILS:-}" ] && [[ "$ACTION" =~ ^(create-protocol-parameters-update|create-treasury-withdrawal)$ ]]; then
               TXIN_COLLATERAL=$(
                 jq -r --arg txin "$TXIN" --arg collateral "$COLLATERAL" \
                   'to_entries
