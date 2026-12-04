@@ -1921,7 +1921,15 @@ in {
             # (re-registration reuses the existing pool deposit): the transaction
             # carries only the pool registration cert(s) and pays the tx fee.
             #
+            # BLS_ONLY=true uses the CLI to copy pool parameters from the
+            # node, changing only the BLS key. BLS_PARAMS selects current (default)
+            # or pending parameters. Explicit POOL_* parameter overrides are
+            # ignored with a warning each. The existing local cold/owner keys must
+            # still cover the required witnesses.
+            #
             # Inputs:
+            #   [$BLS_ONLY]
+            #   [$BLS_PARAMS]
             #   [$DEBUG]
             #   [$ERA_CMD]
             #   [$FEE]
@@ -1959,11 +1967,6 @@ in {
               FEE="300000"
             fi
 
-            if [ -z "''${POOL_MARGIN:-}" ]; then
-              echo "Pool margin is defaulting to 1"
-              POOL_MARGIN="1"
-            fi
-
             if [ -z "''${POOL_NAMES:-}" ]; then
               echo "Pool names must be provided as a space delimited string via POOL_NAMES env var"
               exit 1
@@ -1977,14 +1980,45 @@ in {
               exit 1
             fi
 
-            if [ -z "''${POOL_PLEDGE:-}" ]; then
-              echo "Pool pledge is defaulting to 10 million ADA"
-              POOL_PLEDGE="10000000000000"
-            fi
+            case "''${BLS_ONLY:-false}" in
+              true | false) ;;
+              *) echo "BLS_ONLY must be true or false"; exit 1 ;;
+            esac
+            if [ "''${BLS_ONLY:-false}" = "true" ]; then
+              if [ "''${USE_BLS:-false}" != "true" ] || [ "''${ERA_CMD:-}" != "dijkstra" ]; then
+                echo "BLS_ONLY=true requires USE_BLS=true and ERA_CMD=dijkstra"
+                exit 1
+              fi
+              case "''${BLS_PARAMS:-current}" in
+                current | pending) ;;
+                *) echo "BLS_PARAMS must be current or pending"; exit 1 ;;
+              esac
+              for PARAM in POOL_COST POOL_MARGIN POOL_PLEDGE POOL_RELAY POOL_RELAY_PORT POOL_METADATA_URL POOL_METADATA_BASE_URL; do
+                if [ -n "''${!PARAM:-}" ]; then
+                  echo "WARNING: BLS_ONLY=true ignores $PARAM and preserves on-chain parameters; use BLS_ONLY=false to apply overrides" >&2
+                fi
+              done
+              # Fail before decrypting keys when the selected CLI is too old.
+              "''${CARDANO_CLI[@]}" stake-pool bls-registration-certificate online --help > /dev/null
+            else
+              if [ -n "''${BLS_PARAMS:-}" ]; then
+                echo "BLS_PARAMS requires BLS_ONLY=true"
+                exit 1
+              fi
+              if [ -z "''${POOL_MARGIN:-}" ]; then
+                echo "Pool margin is defaulting to 1"
+                POOL_MARGIN="1"
+              fi
 
-            if [ -z "''${POOL_COST:-}" ]; then
-              echo "Pool cost is defaulting to 500000000 lovelace"
-              POOL_COST="500000000"
+              if [ -z "''${POOL_PLEDGE:-}" ]; then
+                echo "Pool pledge is defaulting to 10 million ADA"
+                POOL_PLEDGE="10000000000000"
+              fi
+
+              if [ -z "''${POOL_COST:-}" ]; then
+                echo "Pool cost is defaulting to 500000000 lovelace"
+                POOL_COST="500000000"
+              fi
             fi
 
             NO_DEPLOY_DIR="''${NO_DEPLOY_DIR:-$STAKE_POOL_DIR/no-deploy}"
@@ -2002,6 +2036,25 @@ in {
               POOL_NAME="''${POOLS[$i]}"
               DEPLOY_FILE="$STAKE_POOL_DIR/deploy/$POOL_NAME"
               NO_DEPLOY_FILE="$NO_DEPLOY_DIR/$POOL_NAME"
+
+              if [ "''${BLS_ONLY:-false}" = "true" ]; then
+                case "''${BLS_SLOT:-}" in
+                  "" | next) ;;
+                  *) echo "BLS_SLOT must be unset (active) or 'next'"; exit 1 ;;
+                esac
+                BLS_SUFFIX="''${BLS_SLOT:+-$BLS_SLOT}"
+                POOL_ID=$(
+                  "''${CARDANO_CLI[@]}" stake-pool id \
+                    --cold-verification-key-file "$(decrypt_check "$NO_DEPLOY_FILE-cold.vkey")"
+                )
+                "''${CARDANO_CLI[@]}" stake-pool bls-registration-certificate online \
+                  --testnet-magic "$TESTNET_MAGIC" \
+                  --stake-pool-id "$POOL_ID" \
+                  "--''${BLS_PARAMS:-current}-params" \
+                  --bls-signing-key-file "$(decrypt_check "$DEPLOY_FILE-bls$BLS_SUFFIX.skey")" \
+                  --out-file "$POOL_NAME-reregistration.cert"
+                continue
+              fi
 
               # Reset per pool so relays/metadata match each pool's own registration.
               METADATA_ARGS=()
