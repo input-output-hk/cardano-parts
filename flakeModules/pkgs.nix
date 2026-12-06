@@ -465,7 +465,7 @@ in
           # blockperf = caPkgs.blockperf-johnalotoski-blockperf-main-2a6068d;
 
           credential-manager-release = "IntersectMBO-credential-manager-0-1-5-0-ba221bd";
-          dbsync-release = "input-output-hk-cardano-db-sync-13-8-0-0-ccb9c0f";
+          dbsync-release = "input-output-hk-cardano-db-sync-13-9-0-0-c49b726";
           dbsync-pre-release = "input-output-hk-cardano-db-sync-13-9-0-0-c49b726";
 
           # faucet = caPkgs."\"cardano-faucet:exe:cardano-faucet\"-input-output-hk-cardano-faucet-11-0a-829b8de";

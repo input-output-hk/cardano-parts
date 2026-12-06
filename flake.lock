@@ -4667,16 +4667,16 @@
     "cardano-db-sync-schema": {
       "flake": false,
       "locked": {
-        "lastModified": 1793316365,
-        "narHash": "sha256-NubTlM201oSu16aGsWr6jNl/CGBD3xl9Lvd+A31QwxU=",
+        "lastModified": 1795724828,
+        "narHash": "sha256-8w/VB7ZisK8vVwIHZO0tL8xup8cEfkJTdm+dtvcaIrU=",
         "owner": "IntersectMBO",
         "repo": "cardano-db-sync",
-        "rev": "ccb9c0f4f6168593ec8d8568a6358dbac84d2045",
+        "rev": "c49b7268a2f33ed0eb2e3341ad8fa15005fddfad",
         "type": "github"
       },
       "original": {
         "owner": "IntersectMBO",
-        "ref": "13.8.0.0",
+        "ref": "13.9.0.0",
         "repo": "cardano-db-sync",
         "type": "github"
       }
@@ -4837,16 +4837,16 @@
     "cardano-db-sync-service": {
       "flake": false,
       "locked": {
-        "lastModified": 1793316365,
-        "narHash": "sha256-NubTlM201oSu16aGsWr6jNl/CGBD3xl9Lvd+A31QwxU=",
+        "lastModified": 1795724828,
+        "narHash": "sha256-8w/VB7ZisK8vVwIHZO0tL8xup8cEfkJTdm+dtvcaIrU=",
         "owner": "IntersectMBO",
         "repo": "cardano-db-sync",
-        "rev": "ccb9c0f4f6168593ec8d8568a6358dbac84d2045",
+        "rev": "c49b7268a2f33ed0eb2e3341ad8fa15005fddfad",
         "type": "github"
       },
       "original": {
         "owner": "IntersectMBO",
-        "ref": "13.8.0.0",
+        "ref": "13.9.0.0",
         "repo": "cardano-db-sync",
         "type": "github"
       }
