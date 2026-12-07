@@ -5021,15 +5021,16 @@
         "treefmt": "treefmt"
       },
       "locked": {
-        "lastModified": 1796048240,
-        "narHash": "sha256-PmJ8jgEPQe7LeYgQeNgTz+4Nlqjx4miLw7RrzxckFFs=",
-        "owner": "input-output-hk",
+        "lastModified": 1796667200,
+        "narHash": "sha256-YFGdEVCje6cFFnz5p48ZN+onoRBhjefztp2qlb6Py6E=",
+        "owner": "sgillespie",
         "repo": "cardano-faucet",
-        "rev": "eb4e7014594bab92d95072710a7138c87399d971",
+        "rev": "3ea9a366e5b00b6717be2e4c851cbdf4182ecd82",
         "type": "github"
       },
       "original": {
-        "owner": "input-output-hk",
+        "owner": "sgillespie",
+        "ref": "jl/leios-w49",
         "repo": "cardano-faucet",
         "type": "github"
       }
@@ -5051,15 +5052,15 @@
         "treefmt": "treefmt_2"
       },
       "locked": {
-        "lastModified": 1796452683,
-        "narHash": "sha256-ofXny8MvUbWrczd4/dMm/UDOOKY/K/VrCbKdG4EUj9E=",
-        "owner": "input-output-hk",
+        "lastModified": 1796667200,
+        "narHash": "sha256-YFGdEVCje6cFFnz5p48ZN+onoRBhjefztp2qlb6Py6E=",
+        "owner": "sgillespie",
         "repo": "cardano-faucet",
-        "rev": "a51663e70ae717320c56541de7885670cf02d1e8",
+        "rev": "3ea9a366e5b00b6717be2e4c851cbdf4182ecd82",
         "type": "github"
       },
       "original": {
-        "owner": "input-output-hk",
+        "owner": "sgillespie",
         "ref": "jl/leios-w49",
         "repo": "cardano-faucet",
         "type": "github"
@@ -7395,11 +7396,11 @@
     "chap": {
       "flake": false,
       "locked": {
-        "lastModified": 1792680696,
-        "narHash": "sha256-z90C2qAhtryoy14UNhFvDa1gxHg6EcRE0mYDtosUV4E=",
-        "owner": "IntersectMBO",
+        "lastModified": 1796163188,
+        "narHash": "sha256-xpd7Hs+5XiTmbgU0E8+vcV6YGEijyZ/1HcI8AkkdfP8=",
+        "owner": "intersectmbo",
         "repo": "cardano-haskell-packages",
-        "rev": "07b90e324606d0e5c534c63bec42cf12d068bd3c",
+        "rev": "c3ef9918279e39257cd915750b476e2607eadd1e",
         "type": "github"
       },
       "original": {
@@ -13343,11 +13344,11 @@
     "hackage-nix": {
       "flake": false,
       "locked": {
-        "lastModified": 1792758051,
-        "narHash": "sha256-Zxy4LGsuwrTuWV2tcV7f9H2ENJ82DC0X1EVQAcSLpok=",
+        "lastModified": 1792660874,
+        "narHash": "sha256-mKOOUGZwtRcwOzgT2kxvjyIwXXM1K1pKRIVR/xeZU+o=",
         "owner": "input-output-hk",
         "repo": "hackage.nix",
-        "rev": "91eb7d4ed21b445cf828111f731637a7b34735a0",
+        "rev": "812230c470ba3e13279e2cf24c6f1644702bd4a6",
         "type": "github"
       },
       "original": {
