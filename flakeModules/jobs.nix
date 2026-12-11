@@ -1921,7 +1921,20 @@ in {
             # (re-registration reuses the existing pool deposit): the transaction
             # carries only the pool registration cert(s) and pays the tx fee.
             #
+            # BLS_ONLY=true uses the CLI to copy pool parameters from the
+            # node, changing only the BLS key. BLS_PARAMS selects current (default)
+            # or pending parameters. Explicit POOL_* parameter overrides are
+            # ignored with a warning each. The existing local cold/owner keys must
+            # still cover the required witnesses.
+            #
+            # POOL_REGISTRATION_CERT uses an existing plaintext certificate as-is
+            # for exactly one pool, bypassing all certificate generation and BLS
+            # queries. POOL_NAMES still selects the local cold/owner signing keys.
+            # Review the certificate's pool ID, owners and parameters first.
+            #
             # Inputs:
+            #   [$BLS_ONLY]
+            #   [$BLS_PARAMS]
             #   [$DEBUG]
             #   [$ERA_CMD]
             #   [$FEE]
@@ -1933,6 +1946,7 @@ in {
             #   [$POOL_METADATA_URL]
             #   $POOL_NAMES
             #   [$POOL_PLEDGE]
+            #   [$POOL_REGISTRATION_CERT]
             #   [$POOL_RELAY]
             #   [$POOL_RELAY_PORT]
             #   [$STAKE_POOL_DIR]
@@ -1959,32 +1973,76 @@ in {
               FEE="300000"
             fi
 
-            if [ -z "''${POOL_MARGIN:-}" ]; then
-              echo "Pool margin is defaulting to 1"
-              POOL_MARGIN="1"
-            fi
-
             if [ -z "''${POOL_NAMES:-}" ]; then
               echo "Pool names must be provided as a space delimited string via POOL_NAMES env var"
               exit 1
             fi
             read -r -a POOLS <<< "$POOL_NAMES"
 
-            # BLS pool registration (--bls-signing-key-file) is a dijkstra-era
-            # feature; opt-in via USE_BLS. Fail early rather than mid-loop.
-            if [ "''${USE_BLS:-false}" = "true" ] && [ "''${ERA_CMD:-}" != "dijkstra" ]; then
-              echo "USE_BLS=true requires ERA_CMD=dijkstra for BLS pool registration"
-              exit 1
-            fi
+            if [ -n "''${POOL_REGISTRATION_CERT:-}" ]; then
+              if [ "''${#POOLS[@]}" -ne 1 ]; then
+                echo "POOL_REGISTRATION_CERT requires exactly one pool in POOL_NAMES" >&2
+                exit 1
+              fi
+              if [ ! -f "$POOL_REGISTRATION_CERT" ] || [ ! -r "$POOL_REGISTRATION_CERT" ] || [ ! -s "$POOL_REGISTRATION_CERT" ]; then
+                echo "POOL_REGISTRATION_CERT must be a readable, nonempty certificate file: $POOL_REGISTRATION_CERT" >&2
+                exit 1
+              fi
+              for PARAM in USE_BLS BLS_ONLY BLS_PARAMS BLS_SLOT POOL_COST POOL_MARGIN POOL_PLEDGE POOL_RELAY POOL_RELAY_PORT POOL_METADATA_URL POOL_METADATA_BASE_URL; do
+                if [ -n "''${!PARAM:-}" ]; then
+                  echo "WARNING: POOL_REGISTRATION_CERT uses the supplied certificate unchanged; ignoring $PARAM" >&2
+                fi
+              done
+              echo "Using existing pool registration certificate: $POOL_REGISTRATION_CERT"
+            else
+              # BLS pool registration (--bls-signing-key-file) is a dijkstra-era
+              # feature; opt-in via USE_BLS. Fail early rather than mid-loop.
+              if [ "''${USE_BLS:-false}" = "true" ] && [ "''${ERA_CMD:-}" != "dijkstra" ]; then
+                echo "USE_BLS=true requires ERA_CMD=dijkstra for BLS pool registration"
+                exit 1
+              fi
 
-            if [ -z "''${POOL_PLEDGE:-}" ]; then
-              echo "Pool pledge is defaulting to 10 million ADA"
-              POOL_PLEDGE="10000000000000"
-            fi
+              case "''${BLS_ONLY:-false}" in
+                true | false) ;;
+                *) echo "BLS_ONLY must be true or false"; exit 1 ;;
+              esac
+              if [ "''${BLS_ONLY:-false}" = "true" ]; then
+                if [ "''${USE_BLS:-false}" != "true" ] || [ "''${ERA_CMD:-}" != "dijkstra" ]; then
+                  echo "BLS_ONLY=true requires USE_BLS=true and ERA_CMD=dijkstra"
+                  exit 1
+                fi
+                case "''${BLS_PARAMS:-current}" in
+                  current | pending) ;;
+                  *) echo "BLS_PARAMS must be current or pending"; exit 1 ;;
+                esac
+                for PARAM in POOL_COST POOL_MARGIN POOL_PLEDGE POOL_RELAY POOL_RELAY_PORT POOL_METADATA_URL POOL_METADATA_BASE_URL; do
+                  if [ -n "''${!PARAM:-}" ]; then
+                    echo "WARNING: BLS_ONLY=true ignores $PARAM and preserves on-chain parameters; use BLS_ONLY=false to apply overrides" >&2
+                  fi
+                done
+                # Fail before decrypting keys when the selected CLI is too old.
+                "''${CARDANO_CLI[@]}" stake-pool bls-registration-certificate online --help > /dev/null
+              else
+                if [ -n "''${BLS_PARAMS:-}" ]; then
+                  echo "BLS_PARAMS requires BLS_ONLY=true"
+                  exit 1
+                fi
+                if [ -z "''${POOL_MARGIN:-}" ]; then
+                  echo "Pool margin is defaulting to 1"
+                  POOL_MARGIN="1"
+                fi
 
-            if [ -z "''${POOL_COST:-}" ]; then
-              echo "Pool cost is defaulting to 500000000 lovelace"
-              POOL_COST="500000000"
+                if [ -z "''${POOL_PLEDGE:-}" ]; then
+                  echo "Pool pledge is defaulting to 10 million ADA"
+                  POOL_PLEDGE="10000000000000"
+                fi
+
+                if [ -z "''${POOL_COST:-}" ]; then
+                  echo "Pool cost is defaulting to 500000000 lovelace"
+                  POOL_COST="500000000"
+                fi
+              fi
+
             fi
 
             NO_DEPLOY_DIR="''${NO_DEPLOY_DIR:-$STAKE_POOL_DIR/no-deploy}"
@@ -2002,6 +2060,30 @@ in {
               POOL_NAME="''${POOLS[$i]}"
               DEPLOY_FILE="$STAKE_POOL_DIR/deploy/$POOL_NAME"
               NO_DEPLOY_FILE="$NO_DEPLOY_DIR/$POOL_NAME"
+
+              # Use the input path directly; never overwrite or copy the supplied certificate.
+              if [ -n "''${POOL_REGISTRATION_CERT:-}" ]; then
+                continue
+              fi
+
+              if [ "''${BLS_ONLY:-false}" = "true" ]; then
+                case "''${BLS_SLOT:-}" in
+                  "" | next) ;;
+                  *) echo "BLS_SLOT must be unset (active) or 'next'"; exit 1 ;;
+                esac
+                BLS_SUFFIX="''${BLS_SLOT:+-$BLS_SLOT}"
+                POOL_ID=$(
+                  "''${CARDANO_CLI[@]}" stake-pool id \
+                    --cold-verification-key-file "$(decrypt_check "$NO_DEPLOY_FILE-cold.vkey")"
+                )
+                "''${CARDANO_CLI[@]}" stake-pool bls-registration-certificate online \
+                  --testnet-magic "$TESTNET_MAGIC" \
+                  --stake-pool-id "$POOL_ID" \
+                  "--''${BLS_PARAMS:-current}-params" \
+                  --bls-signing-key-file "$(decrypt_check "$DEPLOY_FILE-bls$BLS_SUFFIX.skey")" \
+                  --out-file "$POOL_NAME-reregistration.cert"
+                continue
+              fi
 
               # Reset per pool so relays/metadata match each pool's own registration.
               METADATA_ARGS=()
@@ -2109,7 +2191,7 @@ in {
               POOL_NAME="''${POOLS[$i]}"
               NO_DEPLOY_FILE="$NO_DEPLOY_DIR/$POOL_NAME"
 
-              BUILD_TX_ARGS+=("--certificate-file" "$POOL_NAME-reregistration.cert")
+              BUILD_TX_ARGS+=("--certificate-file" "''${POOL_REGISTRATION_CERT:-$POOL_NAME-reregistration.cert}")
               # A pool registration cert must be witnessed by the operator (cold)
               # and by every declared owner (owner stake). No reward-stake or
               # stake-address witness: those are already registered.
@@ -2610,7 +2692,10 @@ in {
               fi
 
               if [[ "$ACTION" =~ ^(create-constitution|create-protocol-parameters-update|create-treasury-withdrawal)$ ]]; then
-                # The CONSTITUTION_SCRIPT hash should match the calculated policyId hash of the --proposal-script-file arg
+                # For create-constitution, this declares the new guardrails hash;
+                # the new script is not executed when submitting the proposal.
+                # For parameter updates and treasury withdrawals, the script must
+                # match the current constitution and is also supplied as a witness.
                 if [ -n "''${SCRIPT_FILE:-}" ]; then
                   CONSTITUTION_SCRIPT=$("''${CARDANO_CLI_NO_ERA[@]}" latest transaction policyid --script-file "$SCRIPT_FILE")
                 else
@@ -2640,7 +2725,8 @@ in {
 
             TXIN=$(jq -r '(to_entries | sort_by(.value.value.lovelace) | reverse)[0].key' <<< "$UTXO")
 
-            if [ -n "''${USE_GUARDRAILS:-}" ] && [[ "$ACTION" =~ ^(create-constitution|create-protocol-parameters-update|create-treasury-withdrawal)$ ]]; then
+            # Only these actions execute guardrails and need script collateral.
+            if [ -n "''${USE_GUARDRAILS:-}" ] && [[ "$ACTION" =~ ^(create-protocol-parameters-update|create-treasury-withdrawal)$ ]]; then
               TXIN_COLLATERAL=$(
                 jq -r --arg txin "$TXIN" --arg collateral "$COLLATERAL" \
                   'to_entries
