@@ -214,7 +214,7 @@
             substituters = ["https://cache.iog.io"];
             system-features = ["recursive-nix" "nixos-test"];
             tarball-ttl = 60 * 60 * 72;
-            trusted-public-keys = ["hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ="];
+            trusted-public-keys = ["cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA="];
           };
         };
 
