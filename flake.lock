@@ -3283,16 +3283,16 @@
     "cardano-node-service-ng_3": {
       "flake": false,
       "locked": {
-        "lastModified": 1795050513,
-        "narHash": "sha256-HWYnGz+ujlXf6NSoDY69v7ppBQy5ueSzJijM3ubvMtw=",
+        "lastModified": 1797244669,
+        "narHash": "sha256-sYZ5pou7pT+TTU9sTB/0q7GsxrSiaw4WqPVlBtrCZ1E=",
         "owner": "IntersectMBO",
         "repo": "cardano-node",
-        "rev": "2d0649f2bd8146f5b042416cc6198eb528ba846b",
+        "rev": "206291115de9cc2c6661827e60748468062f421b",
         "type": "github"
       },
       "original": {
         "owner": "IntersectMBO",
-        "ref": "11.2.3",
+        "ref": "11.2.4",
         "repo": "cardano-node",
         "type": "github"
       }
@@ -3887,16 +3887,16 @@
     "cardano-submit-api-service-ng_3": {
       "flake": false,
       "locked": {
-        "lastModified": 1795050513,
-        "narHash": "sha256-HWYnGz+ujlXf6NSoDY69v7ppBQy5ueSzJijM3ubvMtw=",
+        "lastModified": 1797244669,
+        "narHash": "sha256-sYZ5pou7pT+TTU9sTB/0q7GsxrSiaw4WqPVlBtrCZ1E=",
         "owner": "IntersectMBO",
         "repo": "cardano-node",
-        "rev": "2d0649f2bd8146f5b042416cc6198eb528ba846b",
+        "rev": "206291115de9cc2c6661827e60748468062f421b",
         "type": "github"
       },
       "original": {
         "owner": "IntersectMBO",
-        "ref": "11.2.3",
+        "ref": "11.2.4",
         "repo": "cardano-node",
         "type": "github"
       }
@@ -3989,16 +3989,16 @@
     "cardano-tracer-service-ng_3": {
       "flake": false,
       "locked": {
-        "lastModified": 1795050513,
-        "narHash": "sha256-HWYnGz+ujlXf6NSoDY69v7ppBQy5ueSzJijM3ubvMtw=",
+        "lastModified": 1797244669,
+        "narHash": "sha256-sYZ5pou7pT+TTU9sTB/0q7GsxrSiaw4WqPVlBtrCZ1E=",
         "owner": "IntersectMBO",
         "repo": "cardano-node",
-        "rev": "2d0649f2bd8146f5b042416cc6198eb528ba846b",
+        "rev": "206291115de9cc2c6661827e60748468062f421b",
         "type": "github"
       },
       "original": {
         "owner": "IntersectMBO",
-        "ref": "11.2.3",
+        "ref": "11.2.4",
         "repo": "cardano-node",
         "type": "github"
       }
