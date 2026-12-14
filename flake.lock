@@ -2902,16 +2902,16 @@
         "utils": "utils_8"
       },
       "locked": {
-        "lastModified": 1797222068,
+        "lastModified": 1797244669,
         "narHash": "sha256-sYZ5pou7pT+TTU9sTB/0q7GsxrSiaw4WqPVlBtrCZ1E=",
         "owner": "IntersectMBO",
         "repo": "cardano-node",
-        "rev": "0a93a41918c2bd734106cc8d9a524af7217de9d1",
+        "rev": "206291115de9cc2c6661827e60748468062f421b",
         "type": "github"
       },
       "original": {
         "owner": "IntersectMBO",
-        "ref": "koslambrou/release-11.2.4",
+        "ref": "11.2.4",
         "repo": "cardano-node",
         "type": "github"
       }

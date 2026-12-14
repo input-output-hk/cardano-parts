@@ -69,7 +69,7 @@
     cardano-faucet.url = "github:sgillespie/cardano-faucet/jl/leios-w49";
     # Restore a separate URL when the Leios faucet diverges.
     cardano-faucet-leios.follows = "cardano-faucet";
-    cardano-node-11-2-4.url = "github:IntersectMBO/cardano-node/koslambrou/release-11.2.4";
+    cardano-node-11-2-4.url = "github:IntersectMBO/cardano-node/11.2.4";
     blockperf.url = "github:johnalotoski/blockperf/jl/ccfg";
 
     # Cardano-db-sync schema input pins, which must match the
