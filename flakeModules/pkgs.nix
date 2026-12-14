@@ -440,7 +440,7 @@ in
               if [ -d "${pkg}/share" ]; then
                 cp -r "${pkg}/share" $out
                 chmod -R +w $out/share
-                ${getExe fd} --type f . ${pkgName} $out/share --exec bash -c '
+                ${getExe fd} --type f ${pkgName} $out/share --exec bash -c '
                   ${getExe gnused} -i "/\(COMPREPLY=\|completions=\)/ s#${pkgName}#${getExe pkg}#g" {}
                   ${getExe gnused} -i "/\(COMPREPLY=\|completions=\)/! s#${pkgName}#${pkgName}-ng#g" {}
                   mv {} {}-ng
