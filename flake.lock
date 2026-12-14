@@ -1770,23 +1770,6 @@
         "type": "github"
       }
     },
-    "blockfrost-platform-service_5": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1758626822,
-        "narHash": "sha256-BONvlVpan9pB8hfz+6NKZ7DPrGu+sWkmD6Ll20uA1YA=",
-        "owner": "blockfrost",
-        "repo": "blockfrost-platform",
-        "rev": "e8da7854cbc7ddf3b667b603a970cca37c5e8497",
-        "type": "github"
-      },
-      "original": {
-        "owner": "blockfrost",
-        "ref": "0.0.3-rc.3",
-        "repo": "blockfrost-platform",
-        "type": "github"
-      }
-    },
     "blockperf": {
       "inputs": {
         "flake-parts": "flake-parts",
@@ -6364,7 +6347,7 @@
     "cardano-parts": {
       "inputs": {
         "auth-keys-hub": "auth-keys-hub_2",
-        "blockfrost-platform-service": "blockfrost-platform-service_2",
+        "blockfrost-platform-service": "blockfrost-platform-service",
         "capkgs": "capkgs_2",
         "cardano-census-service": "cardano-census-service_2",
         "cardano-db-sync-schema": "cardano-db-sync-schema_2",
@@ -6412,7 +6395,7 @@
     "cardano-parts_2": {
       "inputs": {
         "auth-keys-hub": "auth-keys-hub_3",
-        "blockfrost-platform-service": "blockfrost-platform-service_3",
+        "blockfrost-platform-service": "blockfrost-platform-service_2",
         "capkgs": "capkgs_3",
         "cardano-census-service": "cardano-census-service_3",
         "cardano-db-sync-schema": "cardano-db-sync-schema_3",
@@ -6461,7 +6444,7 @@
     "cardano-parts_3": {
       "inputs": {
         "auth-keys-hub": "auth-keys-hub_4",
-        "blockfrost-platform-service": "blockfrost-platform-service_4",
+        "blockfrost-platform-service": "blockfrost-platform-service_3",
         "capkgs": "capkgs_4",
         "cardano-census-service": "cardano-census-service_4",
         "cardano-db-sync-schema": "cardano-db-sync-schema_4",
@@ -6509,7 +6492,7 @@
     "cardano-parts_4": {
       "inputs": {
         "auth-keys-hub": "auth-keys-hub_5",
-        "blockfrost-platform-service": "blockfrost-platform-service_5",
+        "blockfrost-platform-service": "blockfrost-platform-service_4",
         "capkgs": "capkgs_5",
         "cardano-census-service": "cardano-census-service_5",
         "cardano-db-sync-schema": "cardano-db-sync-schema_5",
@@ -38770,7 +38753,6 @@
     "root": {
       "inputs": {
         "auth-keys-hub": "auth-keys-hub",
-        "blockfrost-platform-service": "blockfrost-platform-service",
         "blockperf": "blockperf",
         "capkgs": "capkgs",
         "cardano-census-service": "cardano-census-service",

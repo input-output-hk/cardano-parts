@@ -123,11 +123,6 @@
       flake = false;
     };
 
-    blockfrost-platform-service = {
-      url = "github:blockfrost/blockfrost-platform/0.0.3-rc.3";
-      flake = false;
-    };
-
     cardano-submit-api-service = {
       url = "github:IntersectMBO/cardano-node/11.1.3";
       flake = false;

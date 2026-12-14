@@ -3,7 +3,6 @@
 # TODO: Move this to a docs generator
 #
 # Attributes available on flakeModule import:
-#   flake.cardano-parts.pkgs.special.blockfrost-platform-service
 #   flake.cardano-parts.pkgs.special.cardanoLib
 #   flake.cardano-parts.pkgs.special.cardanoLibCustom
 #   flake.cardano-parts.pkgs.special.cardanoLibNg
@@ -28,7 +27,6 @@
 #   flake.cardano-parts.pkgs.special.cardano-tracer-service
 #   flake.cardano-parts.pkgs.special.cardano-tracer-service-ng
 #   perSystem.cardano-parts.pkgs.bech32
-#   perSystem.cardano-parts.pkgs.blockfrost-platform
 #   perSystem.cardano-parts.pkgs.blockperf
 #   perSystem.cardano-parts.pkgs.cardano-address
 #   perSystem.cardano-parts.pkgs.cardano-cli
@@ -126,12 +124,6 @@
 
   specialPkgsSubmodule = submodule {
     options = {
-      blockfrost-platform-service = mkOption {
-        type = str;
-        description = mdDoc "The cardano-parts default blockfrost-platform-service import path string.";
-        default = "${localFlake.inputs.blockfrost-platform-service}/nix/nixos";
-      };
-
       cardanoLib = mkOption {
         type = anything;
         description = mdDoc ''
@@ -489,7 +481,6 @@ in
           submodule {
             options = foldl' recursiveUpdate {} [
               (mkPkg "bech32" (node-release "bech32"))
-              (mkPkg "blockfrost-platform" caPkgs.default-blockfrost-blockfrost-platform-0-0-3-rc-3-e8da785)
               (mkPkg "blockperf" blockperf)
               (mkPkg "cardano-address" caPkgs."\"cardano-addresses:exe:cardano-address\"-IntersectMBO-cardano-addresses-4-0-2-5c00d7b")
               (mkPkg "cardano-census" caPkgs.cardano-census-input-output-hk-cardano-census-main-14fdac6)
@@ -553,7 +544,6 @@ in
             inherit
               (cfgPkgs)
               bech32
-              blockfrost-platform
               blockperf
               cc-sign
               cardano-address
