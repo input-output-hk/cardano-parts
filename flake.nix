@@ -68,7 +68,7 @@
     # For tmp local testing pins
     cardano-faucet.url = "github:sgillespie/cardano-faucet/jl/leios-w49";
     cardano-faucet-leios.url = "github:sgillespie/cardano-faucet/jl/leios-w49";
-    # cardano-node-11-2-3.url = "github:IntersectMBO/cardano-node/11.2.3";
+    cardano-node-11-2-4.url = "github:IntersectMBO/cardano-node/koslambrou/release-11.2.4";
     blockperf.url = "github:johnalotoski/blockperf/jl/ccfg";
 
     # Cardano-db-sync schema input pins, which must match the
