@@ -453,7 +453,7 @@ in
                         cardano-node
                         cardano-signer
                         cardano-testnet
-                        cardano-wallet
+                        # cardano-wallet  # Restore with the Wallet package output.
                         db-analyser
                         db-synthesizer
                         db-truncater

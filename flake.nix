@@ -57,7 +57,7 @@
     services-flake.url = "github:juspay/services-flake/0.5.0";
 
     # Cardano related inputs
-    capkgs.url = "github:input-output-hk/capkgs";
+    # capkgs.url = "github:input-output-hk/capkgs";
 
     # Works with leios prototype version w36 respin w/ reduced logs
     iohk-nix.url = "github:input-output-hk/iohk-nix/dijkstra-2026-10";
@@ -67,7 +67,8 @@
 
     # For tmp local testing pins
     cardano-faucet.url = "github:sgillespie/cardano-faucet/jl/leios-w49";
-    cardano-faucet-leios.url = "github:sgillespie/cardano-faucet/jl/leios-w49";
+    # Restore a separate URL when the Leios faucet diverges.
+    cardano-faucet-leios.follows = "cardano-faucet";
     cardano-node-11-2-4.url = "github:IntersectMBO/cardano-node/koslambrou/release-11.2.4";
     blockperf.url = "github:johnalotoski/blockperf/jl/ccfg";
 
@@ -118,10 +119,10 @@
       flake = false;
     };
 
-    cardano-ogmios-service = {
-      url = "github:input-output-hk/cardano-ogmios/v6.14.0";
-      flake = false;
-    };
+    # cardano-ogmios-service = {
+    #   url = "github:input-output-hk/cardano-ogmios/v6.14.0";
+    #   flake = false;
+    # };
 
     cardano-submit-api-service = {
       url = "github:IntersectMBO/cardano-node/11.1.3";
@@ -143,10 +144,10 @@
       flake = false;
     };
 
-    cardano-wallet-service = {
-      url = "github:cardano-foundation/cardano-wallet/v2025-12-15";
-      flake = false;
-    };
+    # cardano-wallet-service = {
+    #   url = "github:cardano-foundation/cardano-wallet/v2025-12-15";
+    #   flake = false;
+    # };
   };
 
   outputs = inputs: let
