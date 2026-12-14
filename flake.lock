@@ -13915,16 +13915,15 @@
         "sodium": "sodium_22"
       },
       "locked": {
-        "lastModified": 1796410215,
-        "narHash": "sha256-QX4hUXfc8trYIU3jijqHPiPn0LOgvzxlPq9b6IOn1aQ=",
+        "lastModified": 1797274608,
+        "narHash": "sha256-kXo+PZ/6yIWcUr7lsafcIUcl/3XukEqtzr3+oGzdsK4=",
         "owner": "input-output-hk",
         "repo": "iohk-nix",
-        "rev": "09d646aa20116142ddcf3fa3523d06daa113435c",
+        "rev": "5b90541c590446f3ff866ec51b7c92e98c4b2238",
         "type": "github"
       },
       "original": {
         "owner": "input-output-hk",
-        "ref": "leios-respin-w49",
         "repo": "iohk-nix",
         "type": "github"
       }

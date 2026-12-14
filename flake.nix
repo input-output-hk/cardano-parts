@@ -63,7 +63,7 @@
     iohk-nix.url = "github:input-output-hk/iohk-nix/dijkstra-2026-10";
 
     # Works with leios prototype version w49 respin w/ reduced logs
-    iohk-nix-ng.url = "github:input-output-hk/iohk-nix/leios-respin-w49";
+    iohk-nix-ng.url = "github:input-output-hk/iohk-nix";
 
     # For tmp local testing pins
     cardano-faucet.url = "github:sgillespie/cardano-faucet/jl/leios-w49";
