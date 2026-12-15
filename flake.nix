@@ -59,11 +59,11 @@
     # Cardano related inputs
     # capkgs.url = "github:input-output-hk/capkgs";
 
-    # Works with leios prototype version w49a respin w/ reduced logs
+    # Works with leios prototype version w49a
     iohk-nix.url = "github:input-output-hk/iohk-nix";
 
-    # Works with leios prototype version w49a respin w/ reduced logs
-    iohk-nix-ng.url = "github:input-output-hk/iohk-nix";
+    # Works with leios prototype version w50
+    iohk-nix-ng.url = "github:input-output-hk/iohk-nix/jl/leios-w50";
 
     # For tmp local testing pins
     cardano-faucet.url = "github:input-output-hk/cardano-faucet";
