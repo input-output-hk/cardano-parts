@@ -487,21 +487,21 @@ in
           # Temporary pins from capkgs 2fc539d. Use each upstream's own lock
           # so its dependency graph stays out of downstream lockfiles.
           upstream = ref: (builtins.getFlake ref).packages.${system};
-          addresses = upstream "github:IntersectMBO/cardano-addresses/5c00d7b9307aacbeac8abb717aca6c0bf3a30e89";
+          addresses = upstream "github:IntersectMBO/cardano-addresses/b7387a1395e23e96f41ce07828e8a0ee32279bfb"; # 4.2.0
           census = upstream "github:input-output-hk/cardano-census/14fdac6050e2b0ce9926baaa9c2780ef7c46018e";
-          dbsync = upstream "github:IntersectMBO/cardano-db-sync/c49b7268a2f33ed0eb2e3341ad8fa15005fddfad";
-          node-release = upstream "github:IntersectMBO/cardano-node/938cba990357ae7c4b7f95c8f75dd9d31174bbeb";
+          dbsync = upstream "github:IntersectMBO/cardano-db-sync/c49b7268a2f33ed0eb2e3341ad8fa15005fddfad"; # 13.9.0.0
+          node-release = upstream "github:IntersectMBO/cardano-node/206291115de9cc2c6661827e60748468062f421b"; # 11.2.4
+          node-pre-release = upstream "github:IntersectMBO/cardano-node/206291115de9cc2c6661827e60748468062f421b"; # 11.2.4
           signer = upstream "github:johnalotoski/cardano-signer/4108dd34b71b98e853a9aa1c2eb7403a74b39929";
           wallet = upstream "github:cardano-foundation/cardano-wallet/b13cf08f7c8c3e59c408eaaf4307a71972e00e66";
           credentials = upstream "github:IntersectMBO/credential-manager/ba221bd081bb3f3377ed86c14db800fc6ebb7d9b";
-          mithril = upstream "github:input-output-hk/mithril/e85df3ddc52b528c7b9ddbdddf1941fec6d5f348";
-          mithril-ng = upstream "github:input-output-hk/mithril/9a5abbb85293e1b51cc3761ad72127c2ec6acd40";
+          mithril = upstream "github:input-output-hk/mithril/bf2724d8e4f000b01814c84dbceb0ab25dca714c"; # 2650.0
+          mithril-ng = upstream "github:input-output-hk/mithril/b89d2a52455a46bfe1457e8277814e734923b653";
           metadata = upstream "github:input-output-hk/offchain-metadata-tools/91eba72d6e5e3b17cd49f625c9546f2c82df5a65";
 
           inherit (packagesFor "blockperf") blockperf;
           faucet = (packagesFor "cardano-faucet")."cardano-faucet:exe:cardano-faucet";
           faucet-ng = (packagesFor "cardano-faucet-leios")."cardano-faucet:exe:cardano-faucet";
-          node-pre-release = packagesFor "cardano-node-11-2-4";
         in
           submodule {
             # Original capkgs options
@@ -562,9 +562,9 @@ in
             options = foldl' recursiveUpdate {} [
               (mkPkg "bech32" node-release.bech32)
               (mkPkg "blockperf" blockperf)
-              (mkPkg "cardano-address" addresses."cardano-addresses:exe:cardano-address")
+              (mkPkg "cardano-address" addresses.cardano-address)
               (mkPkg "cardano-census" census.cardano-census)
-              (mkPkg "cardano-cli" (node-release.cardano-cli // {version = "11.2.3.0";}))
+              (mkPkg "cardano-cli" (node-release.cardano-cli // {version = "11.7.0.0";}))
               (mkPkg "cardano-cli-ng" (node-pre-release.cardano-cli // {version = "11.7.0.0";}))
               (mkPkg "cardano-db-sync" dbsync."cardano-db-sync:exe:cardano-db-sync")
               (mkPkg "cardano-db-sync-ng" dbsync."cardano-db-sync:exe:cardano-db-sync")
@@ -572,7 +572,7 @@ in
               (mkPkg "cardano-db-tool-ng" dbsync."cardano-db-tool:exe:cardano-db-tool")
               (mkPkg "cardano-faucet" faucet)
               (mkPkg "cardano-faucet-ng" faucet-ng)
-              (mkPkg "cardano-node" (node-release.cardano-node // {version = "11.1.3";}))
+              (mkPkg "cardano-node" (node-release.cardano-node // {version = "11.2.4";}))
               (mkPkg "cardano-node-ng" (node-pre-release.cardano-node // {version = "11.2.4";}))
               (mkPkg "cardano-ogmios" ogmiosFlake.packages.${system}.ogmios)
               (mkPkg "cardano-signer" signer.cardano-signer)
