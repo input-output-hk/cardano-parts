@@ -12761,11 +12761,11 @@
         "sodium": "sodium_20"
       },
       "locked": {
-        "lastModified": 1797366569,
-        "narHash": "sha256-rnHiTU9ZYZIFfNQCgJEI9P1aS11kHDS4SUceXZENhMs=",
+        "lastModified": 1797402649,
+        "narHash": "sha256-wifz1DKoIGKiBZRcKthudedknHpl9hgGvXERE8E+DeU=",
         "owner": "input-output-hk",
         "repo": "iohk-nix",
-        "rev": "1e93110f43400c39684a2d0525f9e251b12e4890",
+        "rev": "b21651c96b3ab5173cdf5b2af4abff2cf2afde57",
         "type": "github"
       },
       "original": {
