@@ -492,6 +492,7 @@ in
                         colmena
                         graphviz
                         libfaketime
+                        mcp-grafana
                         mdbook
                         mdbook-kroki-preprocessor
                         mimir
