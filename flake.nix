@@ -5,7 +5,8 @@
     auth-keys-hub = {
       url = "github:input-output-hk/auth-keys-hub";
       inputs = {
-        nixpkgs.follows = "nixpkgs";
+        # Revisit on NixOS 26.11. auth-keys-hub 0.2.0 fails with Crystal 1.19.1 on 26.05.
+        # nixpkgs.follows = "nixpkgs";
         flake-parts.follows = "flake-parts";
         treefmt-nix.follows = "treefmt-nix";
       };
