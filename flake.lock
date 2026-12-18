@@ -12760,16 +12760,16 @@
         "sodium": "sodium_20"
       },
       "locked": {
-        "lastModified": 1797402649,
-        "narHash": "sha256-wifz1DKoIGKiBZRcKthudedknHpl9hgGvXERE8E+DeU=",
+        "lastModified": 1797609021,
+        "narHash": "sha256-tf3NNcjggJLrQGS4803ZpUWUSIwOQod2R8ixKYAGpQg=",
         "owner": "input-output-hk",
         "repo": "iohk-nix",
-        "rev": "b21651c96b3ab5173cdf5b2af4abff2cf2afde57",
+        "rev": "000854981a608b95fca39ec431a3b2490102af9c",
         "type": "github"
       },
       "original": {
         "owner": "input-output-hk",
-        "ref": "jl/leios-w50",
+        "ref": "jl/leios-w51",
         "repo": "iohk-nix",
         "type": "github"
       }

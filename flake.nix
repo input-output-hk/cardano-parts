@@ -64,7 +64,7 @@
     iohk-nix.url = "github:input-output-hk/iohk-nix";
 
     # Works with leios prototype version w50
-    iohk-nix-ng.url = "github:input-output-hk/iohk-nix/jl/leios-w50";
+    iohk-nix-ng.url = "github:input-output-hk/iohk-nix/jl/leios-w51";
 
     # For tmp local testing pins
     cardano-faucet.url = "github:input-output-hk/cardano-faucet";
