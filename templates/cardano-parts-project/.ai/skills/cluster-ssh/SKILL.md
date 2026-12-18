@@ -1,6 +1,6 @@
 ---
 name: cluster-ssh
-description: SSH into a cardano-parts cluster's hosts over shared ControlMaster sockets to run read-only on-host diagnostics (journalctl, systemctl, zfs, cardano db tools, etc.), and move bulk state directly between hosts with wush when needed. Use when investigating node or host behavior directly on the machine — when telemetry (see the monitoring-query skill) isn't enough, or you need to inspect units, files, or local state. Requires an SRE to have opened the masters first.
+description: SSH into a cardano-parts cluster's hosts over shared ControlMaster sockets to run read-only on-host diagnostics (journalctl, systemctl, zfs, cardano db tools, etc.), and move bulk state directly between hosts with wush when needed. Use when investigating node or host behavior directly on the machine — when telemetry (see the grafana-mcp skill) isn't enough, or you need to inspect units, files, or local state. Requires an SRE to have opened the masters first.
 ---
 
 # On-host access to cardano-parts cluster machines
@@ -15,7 +15,7 @@ agent sandbox — which usually has no AWS creds and no outbound AWS network —
 itself**. Instead, an SRE opens persistent SSH **ControlMaster** sessions, and the agent rides the
 shared sockets. The agent never needs AWS creds: the master process holds the SSM tunnel.
 
-This is the escalation path from the `monitoring-query` skill: use telemetry first; come here when
+This is the escalation path from the `grafana-mcp` skill: use telemetry first; come here when
 you need to read units/files/DB state on the box. **Default to read-only commands** (`journalctl`,
 `systemctl status`, `zfs list`, `jq`, `cat`, `ls`, `db-analyser --help`). Anything that mutates
 state (restart, edit, destroy, write) MUST be confirmed with the SRE first.
@@ -146,7 +146,7 @@ handles multiple parallel clients, so a single donor can fan its data out to sev
 - **journald JSON lines are duplicated (×2)** in some setups — sanity-check counts.
 - **Capture long output to a file, then grep/parse it** — don't re-run expensive `journalctl`/`curl`.
 - Node log format (JSON vs human) is a per-host tracer choice and can change on redeploy — sample a
-  line before parsing (same caveat as the `monitoring-query` skill).
+  line before parsing (same caveat as the `grafana-mcp` skill).
 - Masters expire after `AI_SSH_PERSIST` (default 2h); if `-O check` fails, ask the SRE to re-run
   `just ai-ssh <host>`.
 - **Don't relay bulk data through your sandbox** — to move large state between hosts use `wush`

@@ -52,8 +52,9 @@ tracked content.
 Task-specific skills live in `.ai/skills/`; invoke the relevant one before starting that
 kind of work:
 
-- **monitoring-query** — query the cluster's Grafana Loki (logs) and Mimir (metrics) via the
-  datasource-proxy API; the first stop before on-host access.
+- **grafana-mcp** — query the cluster's Grafana Loki, Mimir and leios db-sync
+  read-only; the first stop before on-host access. Each user saves their own
+  Grafana token once with `just ai-grafana-mcp-token`.
 - **cluster-ssh** — on-host read-only diagnostics over SRE-opened ControlMaster sockets
   (journalctl, systemctl, zfs, cardano db tools), plus bulk host→host state moves via wush.
   Masters expire, so ask the SRE to reopen rather than assuming a dead socket means a dead host.
@@ -63,16 +64,21 @@ kind of work:
 
 ## Staying in sync with cardano-parts
 
-`just template-diff <file>` and `just template-clone <file>` compare and pull individual
-files from upstream cardano-parts.
+Syncing is human-driven: all of the recipes below are interactive (diff viewers, `$EDITOR`
+curation, prompts) and need judgement calls, so agents should not run them. Agents can
+still explain the flow, help review individual diffs, and suggest how to group the
+resulting commits.
 
-For a whole batch rather than one file, use the nu script pair. `just upstream-diff-all`
-here collects changed template files from cardano-parts and pulls the ones you keep;
-`just downstream-diff-all` in cardano-parts does the reverse, porting changes made here
-back into the template. Both annotate a candidate list for you to curate in `$EDITOR`
-before anything is copied, and both honour a `.upstream-diff-all.excludes` /
-`.downstream-diff-all.excludes` file in the downstream repo if present.
+- `just template-diff <file>` / `just template-clone <file>`: compare / pull one file
+  from the cardano-parts template.
+- `just template-to-project` (here): pull changed template files into this repo.
+- `just project-to-template <path-to-this-repo>` (in cardano-parts): port this repo's
+  changes into the template.
+
+Both batch recipes honour `.template-to-project.excludes` / `.project-to-template.excludes`
+here, and keep gitignored `.template-to-project.reviewed` / `.project-to-template.reviewed`
+state for files marked `R`. `rm` a `.reviewed` file to reset it.
 
 `.claude` holds only symlinks to `AGENTS.md` and `.ai/skills`; sync those targets directly.
-The batch differ skips symlinks automatically; don't `template-clone` `.claude/*` (curl would
-replace the link with a text file).
+The batch differ skips symlinks; don't `template-clone` `.claude/*` (curl would replace the
+link with a text file).
