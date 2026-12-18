@@ -1,0 +1,1 @@
+# Add a git pathspec per line to prevent files from being considered during `just template-to-project <path>`.

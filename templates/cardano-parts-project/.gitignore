@@ -25,6 +25,11 @@ __pycache__
 /*.vkey
 /workbench/
 
+# Per-worktree reviewed-file state for the template-to-project and
+# project-to-template batch differs; rm a file to reset it.
+/.project-to-template.reviewed
+/.template-to-project.reviewed
+
 # Claude Code keeps its runtime in .claude: worktrees for isolated agents,
 # sessions, local settings. Ignore all of it and re-include only the committed
 # leaf symlinks, so anything a future version adds there is ignored by default.
