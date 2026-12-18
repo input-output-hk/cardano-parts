@@ -392,10 +392,11 @@ synth-slots() (
   fi
 
   synth-prep
+  # db-synthesizer expects only the opcert, VRF and KES for each pool.
   "$CMD" \
     --config "$DATA_DIR"/node-config.json \
     --db "$DATA_DIR"/db \
-    --bulk-credentials-file "$GENESIS_DIR/bulk.creds.all.json" \
+    --bulk-credentials-file <(jq -c 'map(.[0:3])' "$GENESIS_DIR/bulk.creds.all.json") \
     -a \
     -s "$1"
   synth-restore
