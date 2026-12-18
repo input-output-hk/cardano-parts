@@ -69,5 +69,21 @@
         description = "{{$labels.instance}}: cardano-node blockheight metric has gone missing for more than 10 minutes at a 1 minute resolution.";
       };
     }
+    # Unlike cardano_node_metric_missing this has no 6 hour cutoff: it fires for as long as the unit is not active.
+    # It only sees the unit state, so a node that is up but not exporting metrics, or restarting between samples,
+    # is still left to cardano_node_metric_missing.
+    # The join on up{job="integrations/cardano-node"}, which stays present while the node is down, adds the environment
+    # and group labels that the node_exporter series lack. It also drops the leiosred hosts, whose node is expected to be
+    # down whenever the Red Team enables the piranha node.
+    {
+      alert = "cardano_node_service_down";
+      expr = ''(max by (instance, name) (node_systemd_unit_state{name=~"cardano-node(-[0-9]+)?.service", state="active"}) == 0) * on (instance) group_left (environment, group) max by (instance, environment, group) (up{job="integrations/cardano-node"} * 0 + 1)'';
+      for = "30m";
+      labels.severity = "page";
+      annotations = {
+        summary = "{{$labels.instance}}: {{$labels.name}} has not been active for more than 30 minutes.";
+        description = "{{$labels.instance}}: {{$labels.name}} has been in a state other than active for more than 30 minutes.";
+      };
+    }
   ];
 }
