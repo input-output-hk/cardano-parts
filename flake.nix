@@ -69,7 +69,7 @@
     # For tmp local testing pins
     cardano-faucet.url = "github:input-output-hk/cardano-faucet";
     # Restore a separate URL when the Leios faucet diverges.
-    cardano-faucet-leios.follows = "cardano-faucet";
+    cardano-faucet-leios.url = "github:input-output-hk/cardano-faucet/jl/leios-w51";
     blockperf.url = "github:johnalotoski/blockperf";
 
     # Cardano-db-sync schema input pins, which must match the
