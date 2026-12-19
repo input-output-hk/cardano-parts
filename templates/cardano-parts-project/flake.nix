@@ -3,7 +3,6 @@
 
   inputs = {
     nixpkgs.follows = "cardano-parts/nixpkgs";
-    nixpkgs-unstable.follows = "cardano-parts/nixpkgs-unstable";
     flake-parts.follows = "cardano-parts/flake-parts";
     cardano-parts.url = "github:input-output-hk/cardano-parts";
   };
@@ -35,7 +34,7 @@
 
   nixConfig = {
     extra-substituters = ["https://cache.iog.io"];
-    extra-trusted-public-keys = ["hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ="];
+    extra-trusted-public-keys = ["cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA="];
     allow-import-from-derivation = true;
   };
 }

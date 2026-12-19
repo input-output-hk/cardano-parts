@@ -3,7 +3,6 @@
 # TODO: Move this to a docs generator
 #
 # Attributes available on flakeModule import:
-#   flake.cardano-parts.pkgs.special.blockfrost-platform-service
 #   flake.cardano-parts.pkgs.special.cardanoLib
 #   flake.cardano-parts.pkgs.special.cardanoLibCustom
 #   flake.cardano-parts.pkgs.special.cardanoLibNg
@@ -28,7 +27,6 @@
 #   flake.cardano-parts.pkgs.special.cardano-tracer-service
 #   flake.cardano-parts.pkgs.special.cardano-tracer-service-ng
 #   perSystem.cardano-parts.pkgs.bech32
-#   perSystem.cardano-parts.pkgs.blockfrost-platform
 #   perSystem.cardano-parts.pkgs.blockperf
 #   perSystem.cardano-parts.pkgs.cardano-address
 #   perSystem.cardano-parts.pkgs.cardano-cli
@@ -83,6 +81,9 @@
   inherit (lib) filterAttrs init last mdDoc mkOption updateManyAttrsByPath;
   inherit (lib.types) anything attrsOf functionTo package path str submodule;
 
+  # Resolve the service and package from the same pin only when a downstream enables Ogmios.
+  ogmiosFlake = builtins.getFlake "github:input-output-hk/cardano-ogmios/57525018e0ac8760311960091761bfcae8ef85b5";
+
   removeManyByPath = listofPathLists:
     updateManyAttrsByPath (map (
         pathList: {
@@ -126,12 +127,6 @@
 
   specialPkgsSubmodule = submodule {
     options = {
-      blockfrost-platform-service = mkOption {
-        type = str;
-        description = mdDoc "The cardano-parts default blockfrost-platform-service import path string.";
-        default = "${localFlake.inputs.blockfrost-platform-service}/nix/nixos";
-      };
-
       cardanoLib = mkOption {
         type = anything;
         description = mdDoc ''
@@ -218,8 +213,7 @@
           The cardano-parts default cardano-db-sync-schema path.
 
           Used in cardano-db-sync to provide migration schema.
-          Since only packages are provided with capkgs, a schema
-          reference needs to be provided separately.
+          Keep this schema pin aligned with the db-sync package.
         '';
         default = "${localFlake.inputs.cardano-db-sync-schema}/schema";
       };
@@ -331,7 +325,8 @@
       cardano-ogmios-service = mkOption {
         type = str;
         description = mdDoc "The cardano-parts default cardano-ogmios-service import path string.";
-        default = "${localFlake.inputs.cardano-ogmios-service}/nix/nixos";
+        # default = "${localFlake.inputs.cardano-ogmios-service}/nix/nixos";
+        default = "${ogmiosFlake}/nix/nixos";
       };
 
       cardano-smash-service = mkOption {
@@ -381,7 +376,8 @@ in
       }: let
         cfg = config.cardano-parts;
         cfgPkgs = cfg.pkgs;
-        caPkgs = localFlake.inputs.capkgs.packages.${system};
+        # caPkgs = localFlake.inputs.capkgs.packages.${system};
+        packagesFor = input: localFlake.inputs.${input}.packages.${system};
 
         mkPkg = name: pkg: {
           ${name} = mkOption {
@@ -440,7 +436,7 @@ in
               if [ -d "${pkg}/share" ]; then
                 cp -r "${pkg}/share" $out
                 chmod -R +w $out/share
-                ${getExe fd} --type f . ${pkgName} $out/share --exec bash -c '
+                ${getExe fd} --type f ${pkgName} $out/share --exec bash -c '
                   ${getExe gnused} -i "/\(COMPREPLY=\|completions=\)/ s#${pkgName}#${getExe pkg}#g" {}
                   ${getExe gnused} -i "/\(COMPREPLY=\|completions=\)/! s#${pkgName}#${pkgName}-ng#g" {}
                   mv {} {}-ng
@@ -461,40 +457,62 @@ in
         };
 
         pkgsSubmodule = let
-          # inherit (localFlake.inputs.blockperf.packages.x86_64-linux) blockperf;
-          blockperf = caPkgs.blockperf-johnalotoski-blockperf-main-2a6068d;
+          # Restore these bindings and the matching options below with the capkgs input and caPkgs.
+          /*
+          inherit (localFlake.inputs.blockperf.packages.x86_64-linux) blockperf;
+          # blockperf = caPkgs.blockperf-johnalotoski-blockperf-main-2a6068d;
 
           credential-manager-release = "IntersectMBO-credential-manager-0-1-5-0-ba221bd";
-          dbsync-release = "input-output-hk-cardano-db-sync-13-7-3-0-8a2cd5f";
-          dbsync-pre-release = "input-output-hk-cardano-db-sync-13-7-3-0-8a2cd5f";
+          dbsync-release = "input-output-hk-cardano-db-sync-13-9-0-0-c49b726";
+          dbsync-pre-release = "input-output-hk-cardano-db-sync-13-9-0-0-c49b726";
 
-          faucet = caPkgs."\"cardano-faucet:exe:cardano-faucet\"-input-output-hk-cardano-faucet-11-0a-829b8de";
-          # faucet = localFlake.inputs.cardano-faucet.packages.x86_64-linux."cardano-faucet:exe:cardano-faucet";
+          # faucet = caPkgs."\"cardano-faucet:exe:cardano-faucet\"-input-output-hk-cardano-faucet-11-0a-829b8de";
+          faucet = localFlake.inputs.cardano-faucet.packages.x86_64-linux."cardano-faucet:exe:cardano-faucet";
 
-          faucet-ng = caPkgs."\"cardano-faucet:exe:cardano-faucet\"-input-output-hk-cardano-faucet-leios-prototype-w40a-627b212";
-          # faucet-ng = localFlake.inputs.cardano-faucet.packages.x86_64-linux."cardano-faucet:exe:cardano-faucet";
+          # faucet-ng = caPkgs."\"cardano-faucet:exe:cardano-faucet\"-input-output-hk-cardano-faucet-leios-prototype-w40a-627b212";
+          faucet-ng = localFlake.inputs.cardano-faucet-leios.packages.x86_64-linux."cardano-faucet:exe:cardano-faucet";
 
           metadata-pkg = pkg: caPkgs."${pkg}-input-output-hk-offchain-metadata-tools-v0-5-0-0-91eba72";
           # metadata-pkg = pkg: localFlake.inputs.cardano-metadata-service.packages.${system}.${pkg};
 
-          mithril-release = "input-output-hk-mithril-2630-1-hotfix-3f6cb73";
-          mithril-pre-release = "input-output-hk-mithril-unstable-39b2bdb";
+          mithril-release = "input-output-hk-mithril-2642-0-e85df3d";
+          mithril-pre-release = "input-output-hk-mithril-unstable-9a5abbb";
 
           node-release = pkg: caPkgs."${pkg}-input-output-hk-cardano-node-11-1-3-938cba9";
           # node-release = pkg: localFlake.inputs.cardano-node-11-1-3.packages.x86_64-linux.${pkg};
 
-          node-pre-release = pkg: caPkgs."${pkg}-input-output-hk-cardano-node-11-1-3-938cba9";
-          # node-pre-release = pkg: localFlake.inputs.cardano-node-11-1-3.packages.x86_64-linux.${pkg};
+          # node-pre-release = pkg: caPkgs."${pkg}-input-output-hk-cardano-node-11-2-3-2d0649f";
+          node-pre-release = pkg: localFlake.inputs.cardano-node-11-2-4.packages.x86_64-linux.${pkg};
+          */
+          # Temporary pins from capkgs 2fc539d. Use each upstream's own lock
+          # so its dependency graph stays out of downstream lockfiles.
+          upstream = ref: (builtins.getFlake ref).packages.${system};
+          addresses = upstream "github:IntersectMBO/cardano-addresses/b7387a1395e23e96f41ce07828e8a0ee32279bfb"; # 4.2.0
+          census = upstream "github:input-output-hk/cardano-census/14fdac6050e2b0ce9926baaa9c2780ef7c46018e";
+          dbsync = upstream "github:IntersectMBO/cardano-db-sync/c49b7268a2f33ed0eb2e3341ad8fa15005fddfad"; # 13.9.0.0
+          node-release = upstream "github:IntersectMBO/cardano-node/206291115de9cc2c6661827e60748468062f421b"; # 11.2.4
+          node-pre-release = upstream "github:IntersectMBO/cardano-node/206291115de9cc2c6661827e60748468062f421b"; # 11.2.4
+          signer = upstream "github:johnalotoski/cardano-signer/4108dd34b71b98e853a9aa1c2eb7403a74b39929";
+          wallet = upstream "github:cardano-foundation/cardano-wallet/b13cf08f7c8c3e59c408eaaf4307a71972e00e66";
+          credentials = upstream "github:IntersectMBO/credential-manager/ba221bd081bb3f3377ed86c14db800fc6ebb7d9b";
+          mithril = upstream "github:input-output-hk/mithril/bf2724d8e4f000b01814c84dbceb0ab25dca714c"; # 2650.0
+          mithril-ng = upstream "github:input-output-hk/mithril/b89d2a52455a46bfe1457e8277814e734923b653";
+          metadata = upstream "github:input-output-hk/offchain-metadata-tools/91eba72d6e5e3b17cd49f625c9546f2c82df5a65";
+
+          inherit (packagesFor "blockperf") blockperf;
+          faucet = (packagesFor "cardano-faucet")."cardano-faucet:exe:cardano-faucet";
+          faucet-ng = (packagesFor "cardano-faucet-leios")."cardano-faucet:exe:cardano-faucet";
         in
           submodule {
+            # Original capkgs options
+            /*
             options = foldl' recursiveUpdate {} [
               (mkPkg "bech32" (node-release "bech32"))
-              (mkPkg "blockfrost-platform" caPkgs.default-blockfrost-blockfrost-platform-0-0-3-rc-3-e8da785)
               (mkPkg "blockperf" blockperf)
               (mkPkg "cardano-address" caPkgs."\"cardano-addresses:exe:cardano-address\"-IntersectMBO-cardano-addresses-4-0-2-5c00d7b")
               (mkPkg "cardano-census" caPkgs.cardano-census-input-output-hk-cardano-census-main-14fdac6)
               (mkPkg "cardano-cli" ((node-release "cardano-cli") // {version = "11.2.3.0";}))
-              (mkPkg "cardano-cli-ng" ((node-pre-release "cardano-cli") // {version = "11.2.3.0";}))
+              (mkPkg "cardano-cli-ng" ((node-pre-release "cardano-cli") // {version = "11.7.0.0";}))
               (mkPkg "cardano-db-sync" caPkgs."\"cardano-db-sync:exe:cardano-db-sync\"-${dbsync-release}")
               (mkPkg "cardano-db-sync-ng" caPkgs."\"cardano-db-sync:exe:cardano-db-sync\"-${dbsync-pre-release}")
               (mkPkg "cardano-db-tool" caPkgs."\"cardano-db-tool:exe:cardano-db-tool\"-${dbsync-release}")
@@ -502,7 +520,7 @@ in
               (mkPkg "cardano-faucet" faucet)
               (mkPkg "cardano-faucet-ng" faucet-ng)
               (mkPkg "cardano-node" ((node-release "cardano-node") // {version = "11.1.3";}))
-              (mkPkg "cardano-node-ng" ((node-pre-release "cardano-node") // {version = "11.1.3";}))
+              (mkPkg "cardano-node-ng" ((node-pre-release "cardano-node") // {version = "11.2.4";}))
               (mkPkg "cardano-ogmios" caPkgs.ogmios-input-output-hk-cardano-ogmios-v6-14-0-5752501)
               (mkPkg "cardano-signer" caPkgs.cardano-signer-johnalotoski-cardano-signer-v1-34-0-4108dd3)
               (mkPkg "cardano-smash" caPkgs."cardano-smash-server-no-basic-auth-${dbsync-release}")
@@ -538,6 +556,59 @@ in
               (mkPkg "token-metadata-creator" (recursiveUpdate (metadata-pkg "token-metadata-creator") {meta.mainProgram = "token-metadata-creator";}))
               (mkPkg "tx-bundle" caPkgs."tx-bundle-${credential-manager-release}")
             ];
+            */
+
+            # Temporary upstream and nixpkgs options
+            options = foldl' recursiveUpdate {} [
+              (mkPkg "bech32" node-release.bech32)
+              (mkPkg "blockperf" blockperf)
+              (mkPkg "cardano-address" addresses.cardano-address)
+              (mkPkg "cardano-census" census.cardano-census)
+              (mkPkg "cardano-cli" (node-release.cardano-cli // {version = "11.7.0.0";}))
+              (mkPkg "cardano-cli-ng" (node-pre-release.cardano-cli // {version = "11.7.0.0";}))
+              (mkPkg "cardano-db-sync" dbsync."cardano-db-sync:exe:cardano-db-sync")
+              (mkPkg "cardano-db-sync-ng" dbsync."cardano-db-sync:exe:cardano-db-sync")
+              (mkPkg "cardano-db-tool" dbsync."cardano-db-tool:exe:cardano-db-tool")
+              (mkPkg "cardano-db-tool-ng" dbsync."cardano-db-tool:exe:cardano-db-tool")
+              (mkPkg "cardano-faucet" faucet)
+              (mkPkg "cardano-faucet-ng" faucet-ng)
+              (mkPkg "cardano-node" (node-release.cardano-node // {version = "11.2.4";}))
+              (mkPkg "cardano-node-ng" (node-pre-release.cardano-node // {version = "11.2.4";}))
+              (mkPkg "cardano-ogmios" ogmiosFlake.packages.${system}.ogmios)
+              (mkPkg "cardano-signer" signer.cardano-signer)
+              (mkPkg "cardano-smash" dbsync.cardano-smash-server-no-basic-auth)
+              (mkPkg "cardano-smash-ng" dbsync.cardano-smash-server-no-basic-auth)
+              (mkPkg "cardano-submit-api" node-release.cardano-submit-api)
+              (mkPkg "cardano-submit-api-ng" node-pre-release.cardano-submit-api)
+              (mkPkg "cardano-testnet" node-release.cardano-testnet)
+              (mkPkg "cardano-testnet-ng" node-pre-release.cardano-testnet)
+              (mkPkg "cardano-tracer" node-release.cardano-tracer)
+              (mkPkg "cardano-tracer-ng" node-pre-release.cardano-tracer)
+              (mkPkg "cardano-wallet" wallet.cardano-wallet)
+              (mkPkg "cc-sign" credentials.cc-sign)
+              (mkPkg "colmena" localFlake.inputs.colmena.packages.${system}.colmena)
+              (mkPkg "db-analyser" node-release.db-analyser)
+              (mkPkg "db-analyser-ng" node-pre-release.db-analyser)
+              (mkPkg "db-synthesizer" node-release.db-synthesizer)
+              (mkPkg "db-synthesizer-ng" node-pre-release.db-synthesizer)
+              (mkPkg "db-truncater" node-release.db-truncater)
+              (mkPkg "db-truncater-ng" node-pre-release.db-truncater)
+              (mkPkg "isd" pkgs.isd)
+              (mkPkg "process-compose" pkgs.process-compose)
+              (mkPkg "metadata-server" metadata.metadata-server)
+              (mkPkg "metadata-sync" metadata.metadata-sync)
+              (mkPkg "metadata-validator-github" metadata.metadata-validator-github)
+              (mkPkg "metadata-webhook" metadata.metadata-webhook)
+              (mkPkg "mithril-client-cli" (recursiveUpdate mithril.mithril-client-cli {meta.mainProgram = "mithril-client";}))
+              (mkPkg "mithril-client-cli-ng" (recursiveUpdate mithril-ng.mithril-client-cli {meta.mainProgram = "mithril-client";}))
+              (mkPkg "mithril-signer" (recursiveUpdate mithril.mithril-signer {meta.mainProgram = "mithril-signer";}))
+              (mkPkg "mithril-signer-ng" (recursiveUpdate mithril-ng.mithril-signer {meta.mainProgram = "mithril-signer";}))
+              (mkPkg "orchestrator-cli" credentials.orchestrator-cli)
+              (mkPkg "snapshot-converter" node-release.snapshot-converter)
+              (mkPkg "snapshot-converter-ng" node-pre-release.snapshot-converter)
+              (mkPkg "token-metadata-creator" (recursiveUpdate metadata.token-metadata-creator {meta.mainProgram = "token-metadata-creator";}))
+              (mkPkg "tx-bundle" credentials.tx-bundle)
+            ];
           };
       in {
         # perSystem level option definition
@@ -550,10 +621,11 @@ in
           cardano-parts = mkDefault {};
 
           packages = {
+            # Keep Ogmios and Wallet available as lazy module options while
+            # temporarily omitting them from flake packages and Hydra jobs.
             inherit
               (cfgPkgs)
               bech32
-              blockfrost-platform
               blockperf
               cc-sign
               cardano-address
@@ -563,13 +635,13 @@ in
               cardano-db-tool
               cardano-faucet
               cardano-node
-              cardano-ogmios
+              # cardano-ogmios
               cardano-signer
               cardano-smash
               cardano-submit-api
               cardano-testnet
               cardano-tracer
-              cardano-wallet
+              # cardano-wallet
               colmena
               db-analyser
               db-synthesizer

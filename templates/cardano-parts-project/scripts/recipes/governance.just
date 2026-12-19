@@ -538,13 +538,17 @@ query-gov-action-status ENV ACTION_ID ACTION_IDX:
         #   https://github.com/cardano-foundation/CIPs/tree/master/CIP-1694#protocol-parameter-groups
         # CIP-1694 only covers the Conway parameters. The Dijkstra additions
         # below take their groups from the PPGroups annotations in
-        # cardano-ledger Cardano/Ledger/Dijkstra/PParams.hs, where every new
-        # parameter is NetworkGroup + SecurityGroup except maxPledgeLeverage
-        # (technical) and minPoolMargin (economic).
+        # cardano-ledger Cardano/Ledger/Dijkstra/PParams.hs:
+        # https://github.com/IntersectMBO/cardano-ledger/blob/9df9f98cce86c5f2195142b2c02dd9b39dd9dc7c/eras/dijkstra/impl/src/Cardano/Ledger/Dijkstra/PParams.hs
+        # Leios and Peras parameters are Network + Security; the reference-input
+        # fees are Economic + Security. maxPledgeLeverage is Technical only,
+        # and minPoolMargin is Economic only.
         *"maxBlockBodySize"*|*"maxTxSize"*|*"maxBlockHeaderSize"*|*"maxValueSize"*|*"maxBlockExecutionUnits"*|*"txFeePerByte"*|*"txFeeFixed"*|*"utxoCostPerByte"*|*"govActionDeposit"*|*"minFeeRefScriptCostPerByte"*|\
         *"maxRefScriptSizePerBlock"*|*"maxRefScriptSizePerTx"*|*"refScriptCostStride"*|*"refScriptCostMultiplier"*|\
         *"leiosAnnouncementPeriodLength"*|*"leiosVotePeriodLength"*|*"leiosDiffusionPeriodLength"*|*"leiosCommitteeSize"*|*"leiosQuorumStakeThreshold"*|\
-        *"maxEndorserBlockReferencesSize"*|*"maxEndorserBlockTxsSize"*|*"maxEndorserBlockExecutionUnits"*|*"maxRefScriptSizePerEndorserBlock"*)
+        *"maxEndorserBlockReferencesSize"*|*"maxEndorserBlockTxsSize"*|*"maxEndorserBlockExecutionUnits"*|*"maxRefScriptSizePerEndorserBlock"*|\
+        *"perasMinCandidateBlockAge"*|*"perasHealingFactor"*|*"perasCertBoost"*|*"perasTargetCommitteeSize"*|*"perasBootstrapRound"*|*"perasQuorumThresholdSafetyMargin"*|\
+        *"refInputsCostPerMultiAssetPolicy"*|*"refInputsCostPerDatumByte"*)
           POOL_STAKE_THRESHOLD=$(jq -re '.poolVotingThresholds.ppSecurityGroup // 0' <<< "${PPARAMS}" 2> /dev/null)
           POOL_STAKE_THRESHOLD=$(bc <<< "scale=2; 100.00 * $POOL_STAKE_THRESHOLD")
           POOL_THRESHOLD_TOTAL=$(bc <<< "$POOL_STAKE_THRESHOLD * $POOL_TOTAL / 100")
@@ -556,13 +560,15 @@ query-gov-action-status ENV ACTION_ID ACTION_IDX:
         *"maxBlockBodySize"*|*"maxTxSize"*|*"maxBlockHeaderSize"*|*"maxValueSize"*|*"maxTxExecutionUnits"*|*"maxBlockExecutionUnits"*|*"maxCollateralInputs"*|\
         *"maxRefScriptSizePerBlock"*|*"maxRefScriptSizePerTx"*|*"refScriptCostStride"*|*"refScriptCostMultiplier"*|\
         *"leiosAnnouncementPeriodLength"*|*"leiosVotePeriodLength"*|*"leiosDiffusionPeriodLength"*|*"leiosCommitteeSize"*|*"leiosQuorumStakeThreshold"*|\
-        *"maxEndorserBlockReferencesSize"*|*"maxEndorserBlockTxsSize"*|*"maxEndorserBlockExecutionUnits"*|*"maxRefScriptSizePerEndorserBlock"*)
+        *"maxEndorserBlockReferencesSize"*|*"maxEndorserBlockTxsSize"*|*"maxEndorserBlockExecutionUnits"*|*"maxRefScriptSizePerEndorserBlock"*|\
+        *"perasMinCandidateBlockAge"*|*"perasHealingFactor"*|*"perasCertBoost"*|*"perasTargetCommitteeSize"*|*"perasBootstrapRound"*|*"perasQuorumThresholdSafetyMargin"*)
           DREP_STAKE_THRESHOLD=$(jq -re "[ $DREP_STAKE_THRESHOLD, .dRepVotingThresholds.ppNetworkGroup // 0 ] | max" <<< "$PPARAMS" 2> /dev/null)
           echo -e "Parameter changes are included from the ${GREEN}NETWORK$OFF group"
           ;;&
 
         # Economic group
-        *"txFeePerByte"*|*"txFeeFixed"*|*"stakeAddressDeposit"*|*"stakePoolDeposit"*|*"monetaryExpansion"*|*"treasuryCut"*|*"minPoolCost"*|*"utxoCostPerByte"*|*"executionUnitPrices"*|*"minFeeRefScriptCostPerByte"*|*"minPoolMargin"*)
+        *"txFeePerByte"*|*"txFeeFixed"*|*"stakeAddressDeposit"*|*"stakePoolDeposit"*|*"monetaryExpansion"*|*"treasuryCut"*|*"minPoolCost"*|*"utxoCostPerByte"*|*"executionUnitPrices"*|*"minFeeRefScriptCostPerByte"*|*"minPoolMargin"*|\
+        *"refInputsCostPerMultiAssetPolicy"*|*"refInputsCostPerDatumByte"*)
           DREP_STAKE_THRESHOLD=$(jq -re "[ $DREP_STAKE_THRESHOLD, .dRepVotingThresholds.ppEconomicGroup // 0 ] | max" <<< "$PPARAMS" 2> /dev/null)
           echo -e "Parameter changes are included from the ${GREEN}ECONOMIC$OFF group"
           ;;&

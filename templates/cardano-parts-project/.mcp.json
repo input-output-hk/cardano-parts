@@ -1,0 +1,26 @@
+{
+  "mcpServers": {
+    "grafana": {
+      "type": "stdio",
+      "command": "nix",
+      "args": [
+        "run",
+        "--inputs-from",
+        ".",
+        "cardano-parts#mcp-grafana",
+        "--",
+        "--config",
+        ".ai/grafana-mcp.yaml",
+        "--loki-guardrail-mode",
+        "enforce",
+        "--loki-guardrail-max-range",
+        "168h"
+      ],
+      "env": {
+        "GRAFANA_URL": "https://monitoring.example.com",
+        "GRAFANA_ORG_ID": "1",
+        "GRAFANA_SERVICE_ACCOUNT_TOKEN_FILE": "${HOME}/.config/grafana-mcp/<project>-token"
+      }
+    }
+  }
+}
