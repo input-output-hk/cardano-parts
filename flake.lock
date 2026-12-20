@@ -4571,16 +4571,16 @@
     "cardano-config_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1792141866,
-        "narHash": "sha256-zF5LFdthGAChJGjGQ3NGkz6LRtB8N/3Hie6A70vY5gI=",
+        "lastModified": 1797705228,
+        "narHash": "sha256-FuIYyKeC3Gp/fS47ubaCMZSG2k6Qsx07qziaAZDSBjM=",
         "owner": "IntersectMBO",
         "repo": "cardano-config",
-        "rev": "f22b91530d4a1de56882b71a79ebbfbea7de83d8",
+        "rev": "cb7b7b68f20a961dbc059e48374cf1ee06873937",
         "type": "github"
       },
       "original": {
         "owner": "IntersectMBO",
-        "ref": "cardano-config-2.2.2.0",
+        "ref": "cardano-config-4.0.0.1",
         "repo": "cardano-config",
         "type": "github"
       }
@@ -5847,16 +5847,16 @@
     "cardano-node-service-ng_5": {
       "flake": false,
       "locked": {
-        "lastModified": 1797244669,
-        "narHash": "sha256-sYZ5pou7pT+TTU9sTB/0q7GsxrSiaw4WqPVlBtrCZ1E=",
+        "lastModified": 1797777133,
+        "narHash": "sha256-uuFt3uCb+sIw579RSYI9waWLNU584UENY1VKb5ogp9k=",
         "owner": "IntersectMBO",
         "repo": "cardano-node",
-        "rev": "206291115de9cc2c6661827e60748468062f421b",
+        "rev": "4b20fa390bea2ff5350b86470c6e980805dabca7",
         "type": "github"
       },
       "original": {
         "owner": "IntersectMBO",
-        "ref": "11.2.4",
+        "ref": "release-node-11.3",
         "repo": "cardano-node",
         "type": "github"
       }
@@ -6957,16 +6957,16 @@
     "cardano-submit-api-service-ng_5": {
       "flake": false,
       "locked": {
-        "lastModified": 1797244669,
-        "narHash": "sha256-sYZ5pou7pT+TTU9sTB/0q7GsxrSiaw4WqPVlBtrCZ1E=",
+        "lastModified": 1797777133,
+        "narHash": "sha256-uuFt3uCb+sIw579RSYI9waWLNU584UENY1VKb5ogp9k=",
         "owner": "IntersectMBO",
         "repo": "cardano-node",
-        "rev": "206291115de9cc2c6661827e60748468062f421b",
+        "rev": "4b20fa390bea2ff5350b86470c6e980805dabca7",
         "type": "github"
       },
       "original": {
         "owner": "IntersectMBO",
-        "ref": "11.2.4",
+        "ref": "release-node-11.3",
         "repo": "cardano-node",
         "type": "github"
       }
@@ -7127,16 +7127,16 @@
     "cardano-tracer-service-ng_5": {
       "flake": false,
       "locked": {
-        "lastModified": 1797244669,
-        "narHash": "sha256-sYZ5pou7pT+TTU9sTB/0q7GsxrSiaw4WqPVlBtrCZ1E=",
+        "lastModified": 1797777133,
+        "narHash": "sha256-uuFt3uCb+sIw579RSYI9waWLNU584UENY1VKb5ogp9k=",
         "owner": "IntersectMBO",
         "repo": "cardano-node",
-        "rev": "206291115de9cc2c6661827e60748468062f421b",
+        "rev": "4b20fa390bea2ff5350b86470c6e980805dabca7",
         "type": "github"
       },
       "original": {
         "owner": "IntersectMBO",
-        "ref": "11.2.4",
+        "ref": "release-node-11.3",
         "repo": "cardano-node",
         "type": "github"
       }
@@ -24956,15 +24956,16 @@
         "sodium": "sodium_38"
       },
       "locked": {
-        "lastModified": 1797625709,
-        "narHash": "sha256-tf3NNcjggJLrQGS4803ZpUWUSIwOQod2R8ixKYAGpQg=",
+        "lastModified": 1797776912,
+        "narHash": "sha256-jbBLf7AHVeiJAImz/zYavxp0ch6KKehfuhTK0A5PdKo=",
         "owner": "input-output-hk",
         "repo": "iohk-nix",
-        "rev": "7933d5ffa92e6305e0c3c37ac245b37c1c1db4ce",
+        "rev": "6139c7da2d76da7de6c651399f64e2180591759c",
         "type": "github"
       },
       "original": {
         "owner": "input-output-hk",
+        "ref": "jl/node-11.3",
         "repo": "iohk-nix",
         "type": "github"
       }

@@ -64,7 +64,7 @@
     iohk-nix.url = "github:input-output-hk/iohk-nix";
 
     # Works with leios prototype version w50
-    iohk-nix-ng.url = "github:input-output-hk/iohk-nix";
+    iohk-nix-ng.url = "github:input-output-hk/iohk-nix/jl/node-11.3";
 
     # For tmp local testing pins
     cardano-faucet.url = "github:input-output-hk/cardano-faucet";
@@ -110,7 +110,7 @@
     };
 
     cardano-node-service-ng = {
-      url = "github:IntersectMBO/cardano-node/11.2.4";
+      url = "github:IntersectMBO/cardano-node/release-node-11.3";
       flake = false;
     };
 
@@ -130,7 +130,7 @@
     };
 
     cardano-submit-api-service-ng = {
-      url = "github:IntersectMBO/cardano-node/11.2.4";
+      url = "github:IntersectMBO/cardano-node/release-node-11.3";
       flake = false;
     };
 
@@ -140,7 +140,7 @@
     };
 
     cardano-tracer-service-ng = {
-      url = "github:IntersectMBO/cardano-node/11.2.4";
+      url = "github:IntersectMBO/cardano-node/release-node-11.3";
       flake = false;
     };
 
