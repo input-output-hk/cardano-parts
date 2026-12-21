@@ -475,7 +475,6 @@
                   MK_SOCKET_WRITABLE() {
                     if [ -S "$TARGET" ]; then
                       # Restrict only the socket, preserving group access for consumers.
-                      # Node's startup permission check may run before this helper.
                       chmod g+w,o-rwx "$TARGET"
                       echo "Cardano-node socket file for instance 0 at $TARGET has been made group writeable with no access for other users"
                     fi
@@ -597,6 +596,12 @@
                     '';
                   in ''
                     [ -n "''${DEBUG:-}" ] && set -x
+
+                    # Node 11.3 checks the socket before the sharing helper can chmod it.
+                    # Limit the default ACL to the runtime directory so DB files keep their modes.
+                    if [[ -n "''${RUNTIME_DIRECTORY:-}" && "$RUNTIME_DIRECTORY" == ${lib.escapeShellArg (builtins.dirOf (cfgNode.socketPath i))} ]]; then
+                      ${lib.getExe' pkgs.acl "setfacl"} -d -m u::rwx,g::r-x,o::--- "$RUNTIME_DIRECTORY"
+                    fi
 
                     INSTANCE="${toString i}"
                     DB_DIR="${
