@@ -104,16 +104,12 @@
             self'.packages.isd
             jiq
             jq
-            # Because there's a bug in lnav 0.12.4, when used in tmux.
-            # NOTE: Next update of nixpkgs-unstable will get the version that fixes the tmux bug.
-            inputs.nixpkgs-unstable.legacyPackages.${system}.lnav
+            lnav
             lsof
             nano
-            # For nix >= 2.24 build compatibility
-            inputs.nixpkgs-unstable.legacyPackages.${system}.neovim
+            neovim
             ncdu
-            # Add a localFlake pin to avoid downstream repo nixpkgs pins <= 24.11 causing missing features error
-            inputs.nixpkgs-unstable.legacyPackages.${system}.nushell
+            nushell
             nvme-cli
             parted
             pciutils
@@ -218,7 +214,7 @@
             substituters = ["https://cache.iog.io"];
             system-features = ["recursive-nix" "nixos-test"];
             tarball-ttl = 60 * 60 * 72;
-            trusted-public-keys = ["hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ="];
+            trusted-public-keys = ["cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA="];
           };
         };
 

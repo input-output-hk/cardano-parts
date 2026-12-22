@@ -1,19 +1,22 @@
 #!/usr/bin/env nu
 #
-# upstream-diff-all: batch pull upstream cardano-parts template changes into
-# this downstream repo. Run from the downstream repo root.
+# template-to-project: batch pull cardano-parts template changes into this
+# project repo. Run from the project repo root.
 #
 # Flow:
 #   1. Collect changed template files in the upstream cardano-parts repo
 #      (git diff --name-only <ref>, limited to templates/cardano-parts-project),
-#      drop anything matched by ./.upstream-diff-all.excludes, and classify
-#      the remainder against this repo's files.
+#      drop anything matched by ./.template-to-project.excludes, and classify
+#      the remainder against this repo's files. Files previously marked
+#      reviewed are hidden while neither copy has changed since.
 #   2. Curate the annotated file list in $EDITOR; delete or comment out lines
-#      to skip those files.
+#      to skip those files this run, or change a line's status to R to mark
+#      it reviewed and hide it on later runs. Reviewed state is kept in the
+#      gitignored ./.template-to-project.reviewed; rm it to reset.
 #   3. Files not yet in this repo are offered for copy (y/n). Every other
 #      curated file pair opens in a two-pane diff editor: local file on the
 #      left, upstream template file on the right - edit the local file
-#      directly and save. The tool is $UPSTREAM_DIFF_CMD if set, else
+#      directly and save. The tool is $TEMPLATE_TO_PROJECT_DIFF_CMD if set, else
 #      $DIFFPROG, else `nvim -d`, invoked as: <tool> <local-file> <template-file>
 #
 # The upstream path may be the cardano-parts repo root or its
@@ -21,8 +24,16 @@
 #
 # Abort at either editor stage by exiting with an error (:cq in vim).
 # Changes are left unstaged for review with `git diff` / `git add -p`.
-const EXCLUDES_NAME = ".upstream-diff-all.excludes"
-const STATUSES = ["M", "N", "D", "I", "X"]
+const EXCLUDES_NAME = ".template-to-project.excludes"
+const REVIEWED_NAME = ".template-to-project.reviewed"
+const STATUSES = [
+  "M"
+  "N"
+  "D"
+  "I"
+  "X"
+  "R"
+]
 # Resolve the editor, honoring flags embedded in $EDITOR (e.g. "code --wait").
 # Returns false when the editor exits non-zero so callers can abort.
 def edit-file [file: path] {
@@ -64,6 +75,30 @@ def classify [file: string, template_dir: path] {
     dirty: $dirty
   }
 }
+# Content hash of one side of a file pair, or "-" when that side is absent
+def side-hash [file: path] {
+  if ($file | path exists) {
+    open --raw $file | hash sha256
+  } else { "-" }
+}
+# Reviewed-state records, one per file marked R: the project and template
+# copies' hashes at the time, so the file resurfaces once either changes
+def load-reviewed [state_file: path] {
+  if not ($state_file | path exists) { return [] }
+  open --raw $state_file | lines | where {|line| ($line | str trim) != "" and not ($line | str starts-with "#")} | each {|line|
+    let fields = ($line | split row --number 3 " ")
+    if ($fields | length) == 3 {
+      {project: ($fields | get 0), template: ($fields | get 1), file: ($fields | get 2)}
+    }
+  } | compact
+}
+def save-reviewed [state_file: path, records: list<any>] {
+  if ($records | is-empty) {
+    rm --force $state_file
+    return
+  }
+  ["# template-to-project reviewed files: <project sha256> <template sha256> <path>", "# Each file stays hidden until either copy changes. Delete this file to reset."] | append ($records | sort-by file | each {|record| $"($record.project) ($record.template) ($record.file)"}) | str join "\n" | $"($in)\n" | save -f $state_file
+}
 # Subject of the last upstream branch commit (vs <ref>) touching the file - a
 # hint for grouping pulled changes into discrete local commits.
 def last-commit [file: string, template_dir: path, ref: string] {
@@ -81,7 +116,7 @@ def pairwise-diff [curated_files: list<string>, template_dir: path] {
   # program variable (as used by pacdiff and friends), then nvim -d
   let diff_cmd = (
     [
-      ($env.UPSTREAM_DIFF_CMD? | default "")
+      ($env.TEMPLATE_TO_PROJECT_DIFF_CMD? | default "")
       ($env.DIFFPROG? | default "")
       "nvim -d"
     ] | each {|candidate| $candidate | str trim} | where {|candidate| $candidate != ""} | first
@@ -206,16 +241,27 @@ def main [
   let identical_count = ($classified_files | where status == "I" | length)
   let noop_count = ($classified_files | where status == "X" | length)
   let symlink_count = ($classified_files | where status == "L" | length)
+  # Files marked reviewed on an earlier run stay hidden while both copies
+  # still hash as they did when marked
+  let state_file = ($env.PWD | path join $REVIEWED_NAME)
+  let reviewed_records = (load-reviewed $state_file)
   let status_sort_order = {M: 0, N: 1, D: 2}
-  let list_entries = (
-    $classified_files | where status in ["M", "N", "D"] | sort-by {|entry| $status_sort_order | get $entry.status} | each {|entry| $entry | insert commit (last-commit $entry.file $template_dir $ref)}
+  let candidates = (
+    $classified_files | where status in ["M", "N", "D"] | sort-by {|entry| $status_sort_order | get $entry.status} | each {|entry|
+      let project_hash = (side-hash $entry.file)
+      let template_hash = (side-hash ($template_dir | path join $entry.file))
+      let reviewed = ($reviewed_records | any {|record| $record.file == $entry.file and $record.project == $project_hash and $record.template == $template_hash})
+      $entry | insert project_hash $project_hash | insert template_hash $template_hash | insert reviewed $reviewed | insert commit (last-commit $entry.file $template_dir $ref)
+    }
   )
-  if ($list_entries | is-empty) {
+  let list_entries = ($candidates | where {|entry| not $entry.reviewed})
+  let reviewed_entries = ($candidates | where {|entry| $entry.reviewed})
+  if ($candidates | is-empty) {
     print "Nothing to pull: all upstream changes are excluded, already in this repo, or no-ops."
     return
   }
   # --- Step 1: curate the file list ---------------------------------------
-  let temp_dir = (mktemp --directory --tmpdir "upstream-diff-all.XXXXXX")
+  let temp_dir = (mktemp --directory --tmpdir "template-to-project.XXXXXX")
   let list_file = ($temp_dir | path join "1-file-list")
   let skip_notes = ([
     (if $excluded_count > 0 {
@@ -235,13 +281,15 @@ def main [
     })
   ] | where {|note| $note != null})
   mut list_legend = [
-    "# upstream-diff-all - step 1/2: curate the file list"
+    "# template-to-project - step 1/2: curate the file list"
     $"# Upstream: ($template_dir) \(diffed against '($ref)')"
     "#"
     "# Keep a line to pull that file; delete or comment it out to skip it."
     "#   M  differs from this repo's copy - opens in the pairwise diff editor"
     "#   N  not in this repo - prompts to copy it over"
     "#   D  deleted upstream - skipped; remove the local file manually"
+    "#   R  set by you: reviewed, nothing more to pull - hidden on later runs"
+    "#      until either copy changes"
     "# After each file: the last upstream branch commit touching it, as a commit-grouping hint."
     "# Lines whose local file has uncommitted git changes start disabled."
     "# Save and quit to continue; quit with an error \(:cq in vim) to abort."
@@ -249,12 +297,19 @@ def main [
   if not ($skip_notes | is-empty) {
     $list_legend = ($list_legend | append "# Not listed:" | append $skip_notes)
   }
-  $list_legend = ($list_legend | append "#")
   let file_column_width = (
-    $list_entries | get file | each {|file| $file | str length} | math max
+    $candidates | get file | each {|file| $file | str length} | math max
   )
+  let format_line = {|entry| $"($entry.status) ($entry.file | fill --alignment left --character ' ' --width $file_column_width)  # ($entry.commit)" }
+  if not ($reviewed_entries | is-empty) {
+    $list_legend = ($list_legend | append [
+      $"# Previously reviewed and unchanged since \(($reviewed_entries | length) hidden\); uncomment a line to"
+      $"# pull that file again. To reset all reviewed state: rm ($state_file)"
+    ] | append ($reviewed_entries | each {|entry| $"#   (do $format_line $entry)"}))
+  }
+  $list_legend = ($list_legend | append "#")
   let list_body = ($list_entries | each {|entry|
-    let line = $"($entry.status) ($entry.file | fill --alignment left --character ' ' --width $file_column_width)  # ($entry.commit)"
+    let line = (do $format_line $entry)
     if $entry.dirty {
       $"# ($line)  <- local file dirty in git; commit or revert it first"
     } else {
@@ -265,16 +320,34 @@ def main [
   if not (edit-file $list_file) {
     error make --unspanned {msg: "Aborted: editor exited with an error."}
   }
-  let curated_files = (
+  let curated_lines = (
     open --raw $list_file | lines | each {|line| $line | str trim} | where {|line| $line != "" and not ($line | str starts-with "#")} | each {|line|
         let tokens = ($line | split row --regex '\s+')
         if ($tokens | length) >= 2 and (($tokens | first) in $STATUSES) {
-          $tokens | get 1
+          {status: ($tokens | first), file: ($tokens | get 1)}
         } else {
-          $tokens | first
+          {status: "", file: ($tokens | first)}
         }
-      } | uniq
+      }
   )
+  let marked_files = (
+    $curated_lines | where status == "R" | get file | uniq
+  )
+  let curated_files = (
+    $curated_lines | where status != "R" | get file | uniq | where {|file| $file not-in $marked_files}
+  )
+  # Keep still-hidden records the user left commented, drop stale ones, and
+  # record the newly marked files with both copies' current hashes
+  let kept_records = ($reviewed_entries | where {|entry| $entry.file not-in $curated_files and $entry.file not-in $marked_files} | each {|entry|
+    {project: $entry.project_hash, template: $entry.template_hash, file: $entry.file}
+  })
+  let marked_records = ($marked_files | each {|file|
+    {project: (side-hash $file), template: (side-hash ($template_dir | path join $file)), file: $file}
+  })
+  save-reviewed $state_file ($kept_records | append $marked_records)
+  if not ($marked_files | is-empty) {
+    print $"Marked ($marked_files | length) files reviewed; hidden until either copy changes \(state: ($state_file))."
+  }
   if ($curated_files | is-empty) {
     print "No files selected; nothing to do."
     return

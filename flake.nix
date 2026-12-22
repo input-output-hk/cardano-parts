@@ -5,14 +5,15 @@
     auth-keys-hub = {
       url = "github:input-output-hk/auth-keys-hub";
       inputs = {
-        nixpkgs.follows = "nixpkgs";
+        # Revisit on NixOS 26.11. auth-keys-hub 0.2.0 fails with Crystal 1.19.1 on 26.05.
+        # nixpkgs.follows = "nixpkgs";
         flake-parts.follows = "flake-parts";
         treefmt-nix.follows = "treefmt-nix";
       };
     };
 
     colmena = {
-      url = "github:zhaofengli/colmena";
+      url = "github:nix-community/colmena/v0.5.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -26,9 +27,8 @@
       };
     };
 
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixpkgs-unstable";
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-25.11";
-    nix.url = "github:nixos/nix/2.33-maintenance";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+    nix.url = "github:nixos/nix/2.34-maintenance";
 
     opentofu-registry = {
       url = "github:opentofu/registry";
@@ -55,31 +55,33 @@
 
     # Process compose related
     process-compose-flake.url = "github:Platonic-systems/process-compose-flake";
-    services-flake.url = "github:juspay/services-flake";
+    services-flake.url = "github:juspay/services-flake/0.5.0";
 
     # Cardano related inputs
-    capkgs.url = "github:input-output-hk/capkgs";
+    # capkgs.url = "github:input-output-hk/capkgs";
 
-    # Works with leios prototype version w36 respin w/ reduced logs
+    # Works with leios prototype version w49a
     iohk-nix.url = "github:input-output-hk/iohk-nix";
 
-    # Works with leios prototype version w36 respin w/ reduced logs
+    # Works with leios prototype version w51a and 11.3.0
     iohk-nix-ng.url = "github:input-output-hk/iohk-nix";
 
     # For tmp local testing pins
-    # cardano-faucet.url = "github:input-output-hk/cardano-faucet/leios-prototype";
-    # cardano-node-11-1-3.url = "github:IntersectMBO/cardano-node/release/11.1.x";
+    cardano-faucet.url = "github:input-output-hk/cardano-faucet";
+    # Restore a separate URL when the Leios faucet diverges.
+    cardano-faucet-leios.follows = "cardano-faucet";
+    blockperf.url = "github:johnalotoski/blockperf";
 
     # Cardano-db-sync schema input pins, which must match the
     # versioning of the release and pre-release (-ng) dbsync
     # definitions found in flakeModule/pkgs.nix.
     cardano-db-sync-schema = {
-      url = "github:IntersectMBO/cardano-db-sync/13.7.3.0";
+      url = "github:IntersectMBO/cardano-db-sync/13.9.0.0";
       flake = false;
     };
 
     cardano-db-sync-schema-ng = {
-      url = "github:IntersectMBO/cardano-db-sync/13.7.3.0";
+      url = "github:IntersectMBO/cardano-db-sync/13.9.0.0";
       flake = false;
     };
 
@@ -93,22 +95,22 @@
     };
 
     cardano-db-sync-service = {
-      url = "github:IntersectMBO/cardano-db-sync/13.7.3.0";
+      url = "github:IntersectMBO/cardano-db-sync/13.9.0.0";
       flake = false;
     };
 
     cardano-db-sync-service-ng = {
-      url = "github:IntersectMBO/cardano-db-sync/13.7.3.0";
+      url = "github:IntersectMBO/cardano-db-sync/13.9.0.0";
       flake = false;
     };
 
     cardano-node-service = {
-      url = "github:IntersectMBO/cardano-node/11.1.3";
+      url = "github:IntersectMBO/cardano-node/11.2.4";
       flake = false;
     };
 
     cardano-node-service-ng = {
-      url = "github:IntersectMBO/cardano-node/jl/sre-11.2.0";
+      url = "github:IntersectMBO/cardano-node?ref=refs/tags/11.3.0";
       flake = false;
     };
 
@@ -117,40 +119,35 @@
       flake = false;
     };
 
-    cardano-ogmios-service = {
-      url = "github:input-output-hk/cardano-ogmios/v6.14.0";
-      flake = false;
-    };
-
-    blockfrost-platform-service = {
-      url = "github:blockfrost/blockfrost-platform/0.0.3-rc.3";
-      flake = false;
-    };
+    # cardano-ogmios-service = {
+    #   url = "github:input-output-hk/cardano-ogmios/v6.14.0";
+    #   flake = false;
+    # };
 
     cardano-submit-api-service = {
-      url = "github:IntersectMBO/cardano-node/11.1.3";
+      url = "github:IntersectMBO/cardano-node/11.2.4";
       flake = false;
     };
 
     cardano-submit-api-service-ng = {
-      url = "github:IntersectMBO/cardano-node/11.1.3";
+      url = "github:IntersectMBO/cardano-node?ref=refs/tags/11.3.0";
       flake = false;
     };
 
     cardano-tracer-service = {
-      url = "github:IntersectMBO/cardano-node/11.1.3";
+      url = "github:IntersectMBO/cardano-node/11.2.4";
       flake = false;
     };
 
     cardano-tracer-service-ng = {
-      url = "github:IntersectMBO/cardano-node/11.1.3";
+      url = "github:IntersectMBO/cardano-node?ref=refs/tags/11.3.0";
       flake = false;
     };
 
-    cardano-wallet-service = {
-      url = "github:cardano-foundation/cardano-wallet/v2025-12-15";
-      flake = false;
-    };
+    # cardano-wallet-service = {
+    #   url = "github:cardano-foundation/cardano-wallet/v2025-12-15";
+    #   flake = false;
+    # };
   };
 
   outputs = inputs: let
@@ -213,7 +210,7 @@
 
   nixConfig = {
     extra-substituters = ["https://cache.iog.io"];
-    extra-trusted-public-keys = ["hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ="];
+    extra-trusted-public-keys = ["cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA="];
     allow-import-from-derivation = "true";
   };
 }

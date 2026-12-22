@@ -1,0 +1,40 @@
+name: Checkout Merge Tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+cache-mode: none
+
+jobs:
+  checkout-merge-test:
+    if: github.event.deleted != true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install test dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/checkout-test"
+          "$RUNNER_TEMP/checkout-test/bin/python" -m pip install --only-binary=:all: PyYAML==6.0.3
+
+      - name: Test each pushed commit or the PR merge commit
+        shell: bash
+        run: |
+          # Always include the event SHA, even when a new branch has no commits listed.
+          commits=$(jq -r '(.commits[]?.id | select(. != env.GITHUB_SHA)), env.GITHUB_SHA' "$GITHUB_EVENT_PATH")
+          status=0
+          while read -r sha; do
+            echo "::group::Testing $sha"
+            git checkout --quiet --detach "$sha"
+            "$RUNNER_TEMP/checkout-test/bin/python" .github/actions/checkout-merge/test.py -v || status=1
+            echo "::endgroup::"
+          done <<< "$commits"
+          exit "$status"

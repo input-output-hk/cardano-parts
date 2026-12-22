@@ -1,0 +1,20 @@
+---
+tools:
+  mode: read-only
+  categories:
+  - datasource
+  - prometheus
+  - loki
+  - search
+  - dashboard
+  - navigation
+  - sql
+  allow:
+  # query_sql passes SQL through unfiltered; safe only while the db-sync
+  # datasource's postgres role is read-only (pg_read_all_data).
+  - query_sql
+  deny:
+  - list_dashboard_versions  # requires write
+  - query_loki_patterns  # pattern ingester not enabled, always 404
+  - list_prometheus_metric_metadata  # mimir returns no metadata
+  - analyze_loki_labels  # generic label-design advice, not for investigations

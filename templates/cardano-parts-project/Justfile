@@ -1019,9 +1019,9 @@ template-patch FILE:
   patch "{{FILE}}" < <(echo "$PATCH_FILE")
   git add -p "{{FILE}}"
 
-# Batch pull upstream template changes: curate a file list, then copy new files and pairwise-diff the rest
-upstream-diff-all UPSTREAM=templatePath *ARGS:
-  nu scripts/upstream-diff-all.nu "{{UPSTREAM}}" {{ARGS}}
+# Batch pull cardano-parts template changes into this project: curate a file list, then copy new files and pairwise-diff the rest
+template-to-project TEMPLATE=templatePath *ARGS:
+  nu scripts/template-to-project.nu "{{TEMPLATE}}" {{ARGS}}
 
 # Run tofu for bootstrap, cluster or grafana workspace
 tofu *ARGS:

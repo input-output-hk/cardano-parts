@@ -3,6 +3,7 @@ set positional-arguments
 AWS_REGION := 'eu-central-1'
 
 downstreamPath := env_var_or_default("DOWNSTREAM_PATH","no-path-given")
+projectPath := env_var_or_default("PROJECT_PATH","no-path-given")
 templatePath := 'templates/cardano-parts-project'
 
 # List all just recipes available
@@ -29,9 +30,9 @@ downstream-diff FILE *ARGS:
 
   eval "icdiff -L \"{{templatePath}}/{{FILE}}\" -L \"$DWN_NAME\" {{ARGS}} $FILE $DWN_FILE"
 
-# Batch port downstream changes: curate a file list, then copy new files and pairwise-diff the rest
-downstream-diff-all DOWNSTREAM=downstreamPath *ARGS:
-  nu scripts/downstream-diff-all.nu "{{DOWNSTREAM}}" {{ARGS}}
+# Batch port a project repo's changes into the template: curate a file list, then copy new files and pairwise-diff the rest
+project-to-template PROJECT=projectPath *ARGS:
+  nu scripts/project-to-template.nu "{{PROJECT}}" {{ARGS}}
 
 # Patch a downstream file into a cardano-parts template file
 downstream-patch FILE:
