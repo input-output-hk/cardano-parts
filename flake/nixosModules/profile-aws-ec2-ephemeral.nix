@@ -166,9 +166,36 @@
           exit 0
         fi
 
-        # Already imported, e.g. this unit being restarted.
+        # Pool creation can survive a failed receive. Retry the missing
+        # dataset on the next start without overwriting an existing one.
+        ensure_dataset() {
+          local latest="" mountpoint
+          if ! zfs list -H -o name "$DATASET" >/dev/null 2>&1; then
+            if [ -n "$BACKUP" ] && zfs list -H -o name "$BACKUP" >/dev/null 2>&1; then
+              latest=$(zfs list -H -t snapshot -o name -s creation -d 1 "$BACKUP" | tail -1)
+            fi
+
+            if [ -n "$latest" ]; then
+              echo "Restoring $DATASET from $latest..."
+              zfs send "$latest" | zfs recv -u "$DATASET"
+            else
+              echo "Creating an empty $DATASET."
+              zfs create -u "$DATASET"
+            fi
+          fi
+
+          # Repair an interrupted setup too. Avoid resetting the mountpoint
+          # on a running host, since systemd owns the mount.
+          mountpoint=$(zfs get -H -o value mountpoint "$DATASET")
+          if [ "$mountpoint" != legacy ]; then
+            zfs set mountpoint=legacy "$DATASET"
+          fi
+          zfs set recordsize=${escapeShellArg zfsCfg.recordSize} sync=${escapeShellArg zfsCfg.sync} "$DATASET"
+        }
+
         if zpool list -H -o name 2>/dev/null | grep -qxF "$POOL"; then
           echo "Pool $POOL is already imported."
+          ensure_dataset
           exit 0
         fi
 
@@ -181,6 +208,7 @@
           # unclean export.
           echo "Importing existing pool $POOL."
           zpool import -f -N -d /dev/disk/by-id -o cachefile=none "$POOL"
+          ensure_dataset
           exit 0
         fi
 
@@ -207,38 +235,7 @@
             "$POOL" "''${DEVS[@]}"
           set +x
 
-          # A stop/start hands back blank devices, so this is where a dataset
-          # replicated to persistent storage is brought back. The received
-          # snapshot is shared with the backup, which makes the next
-          # replication incremental rather than a full send.
-          #
-          # A new machine has a configured backup dataset that nothing has
-          # replicated to yet. `zfs list` exits 1 on it, and under pipefail
-          # that ends this script before the empty-dataset fallback below can
-          # run, so test for the dataset rather than let the listing fail.
-          LATEST=""
-          if [ -n "$BACKUP" ] && zfs list -H -o name "$BACKUP" >/dev/null 2>&1; then
-            LATEST=$(zfs list -H -t snapshot -o name -s creation -d 1 "$BACKUP" | tail -1)
-          fi
-
-          if [ -n "$LATEST" ]; then
-            echo "Restoring $DATASET from $LATEST..."
-            set -x
-            zfs send "$LATEST" | zfs recv -u "$DATASET"
-            set +x
-          else
-            echo "No backup snapshot to restore, creating an empty $DATASET."
-            set -x
-            zfs create -u "$DATASET"
-            set +x
-          fi
-
-          # A plain send carries no properties, and a fresh dataset inherits
-          # from a pool root deliberately set to mountpoint=none, so set them
-          # explicitly either way.
-          zfs set mountpoint=legacy "$DATASET"
-          zfs set recordsize=${zfsCfg.recordSize} "$DATASET"
-          zfs set sync=${zfsCfg.sync} "$DATASET"
+          ensure_dataset
           exit 0
         fi
 
@@ -566,7 +563,7 @@
             description = ''
               Whether to replicate `zfs.dataset` snapshots to
               `zfs.backup.dataset` with `zfs send`/`zfs recv`, and to restore
-              from there when the pool is created on blank devices. Without it
+              from there if the local dataset is missing. Without it
               the snapshots only ever live on the instance store, which any
               stop/start destroys.
             '';
@@ -641,9 +638,8 @@
             and would prefer them. The default favours the database, whose
             random reads sit on the serving path.
 
-            Only newly written blocks use the current value, and the setup
-            service sets it on the dataset it creates or receives, not on a
-            pool it finds already imported. Changing this does not rewrite an
+            The setup service applies this on each start. Only newly written
+            blocks use the current value. Changing it does not rewrite an
             existing dataset.
           '';
         };
