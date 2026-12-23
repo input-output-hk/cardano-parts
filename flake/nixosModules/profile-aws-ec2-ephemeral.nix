@@ -111,7 +111,8 @@
 #
 #   The stop/start destroys the existing instance store. On the next boot,
 #   this module creates a fresh ZFS pool and restores the newest backup
-#   snapshot. Without a seeded snapshot, it starts empty.
+#   snapshot. A new host can start empty if the backup dataset is absent
+#   and its parent is accessible. An existing backup must have a snapshot.
 #
 #   Seeding is a one-time migration step outside this module's normal boot
 #   and deployment lifecycle.
@@ -145,6 +146,16 @@
     # where the mount is a unit of ours rather than a `fileSystems` entry.
     mountUnit = "${utils.escapeSystemdPath cfg.mountPoint}.mount";
 
+    # Only a successful parent listing distinguishes a missing dataset
+    # (status 1) from a failed lookup (status 2).
+    datasetLookup = ''
+      dataset_exists() {
+        local children
+        children=$(zfs list -H -o name -d 1 "''${1%/*}") || return 2
+        grep -Fxq -- "$1" <<<"$children"
+      }
+    '';
+
     zfsSetupScript = pkgs.writeShellApplication {
       name = cfg.serviceName;
       runtimeInputs = with pkgs; [config.boot.zfs.package coreutils fd gnugrep jq util-linux];
@@ -166,13 +177,26 @@
           exit 0
         fi
 
+        ${datasetLookup}
+
         # Pool creation can survive a failed receive. Retry the missing
         # dataset on the next start without overwriting an existing one.
         ensure_dataset() {
           local latest="" mountpoint
-          if ! zfs list -H -o name "$DATASET" >/dev/null 2>&1; then
-            if [ -n "$BACKUP" ] && zfs list -H -o name "$BACKUP" >/dev/null 2>&1; then
-              latest=$(zfs list -H -t snapshot -o name -s creation -d 1 "$BACKUP" | tail -1)
+          if dataset_exists "$DATASET"; then
+            echo "Keeping existing dataset $DATASET."
+          elif [ "$?" -eq 1 ]; then
+            if [ -n "$BACKUP" ]; then
+              if dataset_exists "$BACKUP"; then
+                latest=$(zfs list -H -t snapshot -o name -s createtxg -d 1 "$BACKUP" | tail -1)
+                if [ -z "$latest" ]; then
+                  echo "No snapshot in $BACKUP, refusing to start empty." >&2
+                  exit 1
+                fi
+              elif [ "$?" -ne 1 ]; then
+                echo "Cannot verify $BACKUP, refusing to start empty." >&2
+                exit 1
+              fi
             fi
 
             if [ -n "$latest" ]; then
@@ -182,6 +206,9 @@
               echo "Creating an empty $DATASET."
               zfs create -u "$DATASET"
             fi
+          else
+            echo "Cannot verify $DATASET, refusing to initialize it." >&2
+            exit 1
           fi
 
           # Repair an interrupted setup too. Avoid resetting the mountpoint
@@ -254,13 +281,10 @@
             mount -o noacl,noatime,nodiratime "/dev/disk/by-label/$LABEL" "$MNT"
           fi
 
-          # The seed cannot be automated: it has to run while this volume still
-          # holds the data, which is neither at boot nor during a switch. Say so
-          # here, where it lands in the log of whoever just deployed.
-          if [ -n "$BACKUP" ] && ! zfs list -H -o name "$BACKUP" >/dev/null 2>&1; then
-            echo "WARNING: no backup dataset at $BACKUP." >&2
+          if [ -n "$BACKUP" ] && ! zfs list -H -t snapshot -o name -d 1 "$BACKUP" | grep . >/dev/null; then
+            echo "WARNING: no readable backup snapshot at $BACKUP." >&2
             echo "WARNING: a stop/start will wipe this volume and any state on it" >&2
-            echo "WARNING: will be lost. Seed $BACKUP from $MNT first." >&2
+            echo "WARNING: will be lost. Seed $BACKUP from $MNT and snapshot it first." >&2
           fi
           exit 0
         fi
