@@ -102,11 +102,19 @@
 #     zfs list -t snapshot -o name,creation -s creation | grep "<dataset>@<prefix>"
 #     # ...or browse in place under <mountPoint>/.zfs/snapshot/<name>/
 #
-#   Seeding: replication only ever carries what the dataset held when the first
-#   snapshot ran. Converting a host that already has state worth keeping means
-#   copying it to `zfs.backup.dataset` before the stop/start, which cannot be
-#   automated from here -- it has to happen while the old volume is still
-#   mounted, which is neither at boot nor during a switch.
+#   Seeding
+#
+#   ZFS replication cannot capture data held on an existing ext2 or XFS
+#   filesystem. Before the first EC2 stop/start, quiesce any services writing
+#   to the ephemeral volume, copy its contents to `zfs.backup.dataset` and
+#   take a ZFS snapshot of that dataset.
+#
+#   The stop/start destroys the existing instance store. On the next boot,
+#   this module creates a fresh ZFS pool and restores the newest backup
+#   snapshot. Without a seeded snapshot, it starts empty.
+#
+#   Seeding is a one-time migration step outside this module's normal boot
+#   and deployment lifecycle.
 {
   flake.nixosModules.profile-aws-ec2-ephemeral = {
     config,
