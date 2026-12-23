@@ -142,6 +142,11 @@
     zfsCfg = cfg.zfs;
     snapCfg = zfsCfg.snapshots;
 
+    legacyFsOpts = {
+      ext2 = ["noacl" "noatime" "nodiratime"];
+      xfs = ["logbsize=256k"];
+    };
+
     # The unit name systemd derives from the mount point, for the zfs path
     # where the mount is a unit of ours rather than a `fileSystems` entry.
     mountUnit = "${utils.escapeSystemdPath cfg.mountPoint}.mount";
@@ -280,13 +285,22 @@
         # sees $MNT already mounted and skips itself.
         if ! grep -qE '(^|,)zfs_member(,|$)' <<<"$FSTYPES"; then
           echo "Devices hold a non-zfs filesystem ($FSTYPES); keeping the legacy mount."
-          if [ ! -e "/dev/disk/by-label/$LABEL" ]; then
-            echo "No /dev/disk/by-label/$LABEL to mount, refusing to guess." >&2
+          legacyDevice="/dev/disk/by-label/$LABEL"
+          if [ ! -e "$legacyDevice" ]; then
+            echo "No $legacyDevice to mount, refusing to guess." >&2
             exit 1
           fi
           mkdir -p "$MNT"
           if ! mountpoint -q "$MNT"; then
-            mount -o noacl,noatime,nodiratime "/dev/disk/by-label/$LABEL" "$MNT"
+            # Probe the labelled filesystem, since RAID members only identify
+            # the array and cfg.fsOpts now describes the future ZFS mount.
+            legacyType=$(blkid -p -s TYPE -o value "$legacyDevice")
+            case "$legacyType" in
+              ext2) opts=${escapeShellArg (concatStringsSep "," legacyFsOpts.ext2)} ;;
+              xfs) opts=${escapeShellArg (concatStringsSep "," legacyFsOpts.xfs)} ;;
+              *) echo "Unsupported legacy filesystem $legacyType on $legacyDevice." >&2; exit 1 ;;
+            esac
+            mount -t "$legacyType" -o "$opts" "$legacyDevice" "$MNT"
           fi
 
           if [ -n "$BACKUP" ] && ! zfs list -H -t snapshot -o name -d 1 "$BACKUP" | grep . >/dev/null; then
@@ -458,20 +472,7 @@
 
       fsOpts = mkOption {
         type = listOf str;
-        default =
-          if cfg.fsType == "ext2"
-          then [
-            # An example file system performance tuning option for ext2
-            "noacl"
-            "noatime"
-            "nodiratime"
-          ]
-          else if cfg.fsType == "xfs"
-          then [
-            # An example file system performance tuning option for XFS
-            "logbsize=256k"
-          ]
-          else [];
+        default = legacyFsOpts.${cfg.fsType} or [];
         description = ''
           File system tuning options used during mounting.
 
