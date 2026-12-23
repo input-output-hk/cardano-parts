@@ -333,7 +333,7 @@
 
     zfsSnapshotScript = pkgs.writeShellApplication {
       name = snapCfg.serviceName;
-      runtimeInputs = with pkgs; [config.boot.zfs.package coreutils gnugrep gnused];
+      runtimeInputs = with pkgs; [config.boot.zfs.package coreutils gnugrep gnused util-linux];
       text = ''
         dataset=${escapeShellArg zfsCfg.dataset}
         backup=${escapeShellArg (optionalString zfsCfg.backup.enable zfsCfg.backup.dataset)}
@@ -341,12 +341,14 @@
         keep=${toString snapCfg.keep}
         backupKeep=${toString zfsCfg.backup.keep}
 
-        # No-op cleanly while the host is still on a legacy volume, or before
-        # the pool has been created.
-        if ! zfs list -H -o name "$dataset" >/dev/null 2>&1; then
-          echo "${snapCfg.serviceName}: dataset $dataset not found, skipping" >&2
+        # Only a confirmed legacy mount makes a missing dataset expected.
+        # Otherwise let ZFS report the lookup failure to systemd.
+        if findmnt --mountpoint ${escapeShellArg cfg.mountPoint} \
+          --source ${escapeShellArg "/dev/disk/by-label/${cfg.label}"} --types ext2,xfs >/dev/null; then
+          echo "${snapCfg.serviceName}: legacy volume still mounted, skipping"
           exit 0
         fi
+        zfs list -H -o name "$dataset" >/dev/null
 
         ${datasetLookup}
 
