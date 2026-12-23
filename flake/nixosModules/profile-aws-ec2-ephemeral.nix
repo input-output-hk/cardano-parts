@@ -116,6 +116,10 @@
 #
 #   Seeding is a one-time migration step outside this module's normal boot
 #   and deployment lifecycle.
+#
+#   After seeding, reserve `zfs.backup.dataset` for this host's replication.
+#   Exclude it from other snapshot jobs. Incremental receives can discard
+#   writes and snapshots made on the backup since the last shared snapshot.
 {
   flake.nixosModules.profile-aws-ec2-ephemeral = {
     config,
@@ -629,13 +633,17 @@
             type = str;
             default = "tank/ephemeral-backup";
             description = ''
-              Replication destination on persistent storage; its parent must
-              already exist. The default is on the root pool, which survives a
-              stop/start -- an off-host target would additionally survive
-              termination, at the cost of needing a transport. It is named for
-              the mount rather than the pool, and so does not follow
-              `poolName`: `ephemeral` names `mountPoint` and the units serving
-              it, and this holds what lives there.
+              Dedicated replication destination on persistent storage. Its
+              parent must already exist. The default is on the root pool, which
+              survives an EC2 stop/start. Changing `zfs.poolName` leaves the
+              default unchanged. Off-host replication requires a separate
+              transport.
+
+              After any initial seeding, let only this host's replication
+              service write to or snapshot this dataset. Incremental receives
+              use `zfs recv -F`, which can discard destination writes and
+              destroy snapshots newer than the last shared snapshot, even
+              if their names fall outside the configured snapshot prefix.
             '';
           };
 
