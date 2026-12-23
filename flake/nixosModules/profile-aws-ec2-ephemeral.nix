@@ -146,6 +146,8 @@
     # where the mount is a unit of ours rather than a `fileSystems` entry.
     mountUnit = "${utils.escapeSystemdPath cfg.mountPoint}.mount";
 
+    backupGuidProperty = "org.cardano:ephemeral-backup-guid";
+
     # Only a successful parent listing distinguishes a missing dataset
     # (status 1) from a failed lookup (status 2).
     datasetLookup = ''
@@ -182,7 +184,7 @@
         # Pool creation can survive a failed receive. Retry the missing
         # dataset on the next start without overwriting an existing one.
         ensure_dataset() {
-          local latest="" mountpoint
+          local latest="" mountpoint guid=none
           if dataset_exists "$DATASET"; then
             echo "Keeping existing dataset $DATASET."
           elif [ "$?" -eq 1 ]; then
@@ -201,10 +203,16 @@
 
             if [ -n "$latest" ]; then
               echo "Restoring $DATASET from $latest..."
+              guid=$(zfs get -H -o value guid "$latest")
               zfs send "$latest" | zfs recv -u "$DATASET"
             else
               echo "Creating an empty $DATASET."
               zfs create -u "$DATASET"
+            fi
+            # The backup could go offline before the first timer run.
+            # "none" means a verified first boot with no common base yet.
+            if [ -n "$BACKUP" ]; then
+              zfs set "${backupGuidProperty}=$guid" "$DATASET"
             fi
           else
             echo "Cannot verify $DATASET, refusing to initialize it." >&2
@@ -326,81 +334,102 @@
           exit 0
         fi
 
-        # Newest snapshot $1 and $2 share, matched by guid and walked in
-        # creation order. Names are not identity: one can be destroyed and
-        # reused for a different snapshot, and only our own stamps happen to
-        # sort chronologically, so neither name equality nor name order is safe
-        # to select a base on. Pruning keeps its own prefix filter -- that
-        # restriction belongs there, so we never destroy a snapshot we did not
-        # create, but it must not stop the base advancing past a manual one.
-        newest_common() {
-          local dstguids name guid
-          dstguids=$(zfs list -H -t snapshot -o guid -d 1 "$2" 2>/dev/null)
+        ${datasetLookup}
+
+        # Match by GUID even if an operator renamed a snapshot. A full send
+        # is safe only for a destination we know does not exist.
+        replication_base() {
+          local dstguids source name guid
+          if dataset_exists "$backup"; then
+            dstguids=$(zfs list -H -t snapshot -o guid -d 1 "$backup") || return 1
+          elif [ "$?" -eq 1 ]; then
+            return 0
+          else
+            return 1
+          fi
+          source=$(zfs list -H -t snapshot -o name,guid -S createtxg -d 1 "$dataset") || return 1
           while IFS=$'\t' read -r name guid; do
-            if grep -qxF "$guid" <<<"$dstguids"; then
-              printf '%s\n' "''${name#*@}"
-              return
+            if [ -n "$guid" ] && grep -Fxq -- "$guid" <<<"$dstguids"; then
+              printf '%s\t%s\n' "$name" "$guid"
+              return 0
             fi
-          done < <(zfs list -H -t snapshot -o name,guid -s creation -d 1 "$1" 2>/dev/null | tac)
+          done <<<"$source"
+          echo "No common snapshot with existing $backup, refusing to overwrite it." >&2
+          return 1
         }
 
         # Prune $1 to the newest $2, skipping held snapshots -- an operator's
         # explicit "keep this one" marker, which `zfs destroy` refuses anyway,
         # so without the skip a single hold fails every run from then on.
         prune_to() {
-          local ds="$1" n="$2" name userrefs stamp prune
+          local ds="$1" n="$2" baseGuid="''${3:-}" baseName=""
+          local name guid userrefs stamp prune snapshots
           local toPrune=()
-          while IFS=$'\t' read -r name userrefs; do
+          snapshots=$(zfs list -H -t snapshot -o name,guid,userrefs -s createtxg -d 1 "$ds")
+          while IFS=$'\t' read -r name guid userrefs; do
             stamp=''${name#"$ds@$prefix-"}
             [ "$stamp" = "$name" ] && continue
             [[ $stamp =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || continue
             [ "$userrefs" = 0 ] && toPrune+=("$name")
-          done < <(zfs list -H -t snapshot -o name,userrefs -s creation -d 1 "$ds" 2>/dev/null || true)
+            if [ "$guid" = "$baseGuid" ]; then
+              baseName="$name"
+            fi
+          done <<<"$snapshots"
 
           prune=$(( ''${#toPrune[@]} - n ))
           for ((i = 0; i < prune; i++)); do
+            # An old replication base may cost one extra snapshot.
+            [ "''${toPrune[i]}" != "$baseName" ] || continue
             echo "${snapCfg.serviceName}: pruning ''${toPrune[i]}"
             zfs destroy "''${toPrune[i]}"
           done
         }
 
-        stamp=$(date -u +%Y%m%dT%H%M%SZ)
-        zfs snapshot "$dataset@$prefix-$stamp"
-        echo "${snapCfg.serviceName}: created $dataset@$prefix-$stamp"
-
-        # Replicate to persistent storage. This, not the snapshot itself, is
-        # what survives the stop/start that destroys the instance store.
+        # Remember the last confirmed common GUID locally so an offline
+        # backup cannot make pruning discard the next incremental base.
+        property=${backupGuidProperty}
+        base=""
+        protected=""
+        offline=false
         if [ -n "$backup" ]; then
-          parent=''${backup%/*}
-          if ! zfs list -H -o name "$parent" >/dev/null 2>&1; then
-            echo "${snapCfg.serviceName}: $parent does not exist, cannot replicate" >&2
-            exit 1
-          fi
-
-          base=""
-          if zfs list -H -o name "$backup" >/dev/null 2>&1; then
-            base=$(newest_common "$dataset" "$backup")
-          fi
-
-          if [ -n "$base" ]; then
-            echo "${snapCfg.serviceName}: replicating $base..$prefix-$stamp to $backup"
-            # -i rather than -I: the delta only, no intermediates, so anything
-            # sitting in the range -- a manual snapshot, or a reused name --
-            # can never collide on the receive. The backup's window is then the
-            # last $backupKeep replications rather than time intervals, which
-            # is what it actually holds anyway.
-            zfs send -i "$dataset@$base" "$dataset@$prefix-$stamp" | zfs recv -u -F "$backup"
+          if common=$(replication_base); then
+            IFS=$'\t' read -r base protected <<<"$common"
           else
-            echo "${snapCfg.serviceName}: no common snapshot with $backup, sending in full"
-            zfs send "$dataset@$prefix-$stamp" | zfs recv -u -F "$backup"
+            offline=true
+            protected=$(zfs get -H -o value -s local "$property" "$dataset")
+            if [ -z "$protected" ] || [ "$protected" = "-" ]; then
+              echo "Cannot verify $backup and no local base is recorded, pausing snapshots." >&2
+              exit 1
+            fi
           fi
-
-          prune_to "$backup" "$backupKeep"
         fi
 
-        # Source last, so a failed replication never prunes away the snapshot
-        # the next incremental needs as its base.
-        prune_to "$dataset" "$keep"
+        stamp=$(date -u +%Y%m%dT%H%M%SZ)
+        snapshot="$dataset@$prefix-$stamp"
+        zfs snapshot "$snapshot"
+        echo "${snapCfg.serviceName}: created $snapshot"
+
+        # Also prune on a failed send, receive or backup prune. The EXIT
+        # trap preserves the failure status for systemd.
+        trap 'prune_to "$dataset" "$keep" "$protected"' EXIT
+        if [ "$offline" = true ]; then
+          echo "Cannot verify $backup, keeping a local snapshot only." >&2
+          exit 1
+        fi
+
+        if [ -n "$backup" ]; then
+          if [ -n "$base" ]; then
+            echo "${snapCfg.serviceName}: replicating $base..$snapshot to $backup"
+            zfs send -i "$base" "$snapshot" | zfs recv -u -F "$backup"
+          else
+            echo "${snapCfg.serviceName}: first full send to $backup"
+            zfs send "$snapshot" | zfs recv -u "$backup"
+          fi
+
+          protected=$(zfs get -H -o value guid "$snapshot")
+          zfs set "$property=$protected" "$dataset"
+          prune_to "$backup" "$backupKeep"
+        fi
       '';
     };
   in {
@@ -680,9 +709,9 @@
             default = 36;
             description = ''
               Number of recent prefixed snapshots to retain. With the default
-              cadence, 36 is a 12 hour recovery window. Deliberately shorter
-              than the root pool's window: this dataset holds high churn
-              database state, so each snapshot pins the blocks it overwrote.
+              cadence, 36 is a 12 hour recovery window. Held snapshots and
+              the last common snapshot needed for incremental replication
+              may be retained beyond this window.
             '';
           };
 
