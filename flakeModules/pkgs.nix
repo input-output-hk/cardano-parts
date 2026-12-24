@@ -491,7 +491,7 @@ in
           census = upstream "github:input-output-hk/cardano-census/14fdac6050e2b0ce9926baaa9c2780ef7c46018e";
           dbsync = upstream "github:IntersectMBO/cardano-db-sync/c49b7268a2f33ed0eb2e3341ad8fa15005fddfad"; # 13.9.0.0
           node-release = upstream "github:IntersectMBO/cardano-node/206291115de9cc2c6661827e60748468062f421b"; # 11.2.4
-          node-pre-release = upstream "github:IntersectMBO/cardano-node/09c850c1ad782e0602375baf39616aea3df256b2"; # 12.0.0
+          node-pre-release = upstream "github:IntersectMBO/cardano-node/d9ee5c7aae585c611c1f16111da100955451b998"; # 12.0.0
           signer = upstream "github:johnalotoski/cardano-signer/4108dd34b71b98e853a9aa1c2eb7403a74b39929";
           wallet = upstream "github:cardano-foundation/cardano-wallet/b13cf08f7c8c3e59c408eaaf4307a71972e00e66";
           credentials = upstream "github:IntersectMBO/credential-manager/ba221bd081bb3f3377ed86c14db800fc6ebb7d9b";
@@ -573,7 +573,7 @@ in
               (mkPkg "cardano-faucet" faucet)
               (mkPkg "cardano-faucet-ng" faucet-ng)
               (mkPkg "cardano-node" (node-release.cardano-node // {version = "11.2.4";}))
-              (mkPkg "cardano-node-ng" (node-pre-release.cardano-node // {version = "11.3.0";}))
+              (mkPkg "cardano-node-ng" (node-pre-release.cardano-node // {version = "12.0.0";}))
               (mkPkg "cardano-ogmios" ogmiosFlake.packages.${system}.ogmios)
               (mkPkg "cardano-signer" signer.cardano-signer)
               (mkPkg "cardano-smash" dbsync.cardano-smash-server-no-basic-auth)
