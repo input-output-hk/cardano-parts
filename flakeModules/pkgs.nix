@@ -491,7 +491,7 @@ in
           census = upstream "github:input-output-hk/cardano-census/14fdac6050e2b0ce9926baaa9c2780ef7c46018e";
           dbsync = upstream "github:IntersectMBO/cardano-db-sync/c49b7268a2f33ed0eb2e3341ad8fa15005fddfad"; # 13.9.0.0
           node-release = upstream "github:IntersectMBO/cardano-node/206291115de9cc2c6661827e60748468062f421b"; # 11.2.4
-          node-pre-release = upstream "github:IntersectMBO/cardano-node/7dbbe7a9217ba3a7f8d1c1cbc7aad7e66f0ee917"; # 11.3.0
+          node-pre-release = upstream "github:IntersectMBO/cardano-node/09c850c1ad782e0602375baf39616aea3df256b2"; # 12.0.0
           signer = upstream "github:johnalotoski/cardano-signer/4108dd34b71b98e853a9aa1c2eb7403a74b39929";
           wallet = upstream "github:cardano-foundation/cardano-wallet/b13cf08f7c8c3e59c408eaaf4307a71972e00e66";
           credentials = upstream "github:IntersectMBO/credential-manager/ba221bd081bb3f3377ed86c14db800fc6ebb7d9b";
@@ -565,7 +565,7 @@ in
               (mkPkg "cardano-address" addresses.cardano-address)
               (mkPkg "cardano-census" census.cardano-census)
               (mkPkg "cardano-cli" (node-release.cardano-cli // {version = "11.7.0.0";}))
-              (mkPkg "cardano-cli-ng" (node-pre-release.cardano-cli // {version = "11.9.0.0";}))
+              (mkPkg "cardano-cli-ng" (node-pre-release.cardano-cli // {version = "12.0.0.0";}))
               (mkPkg "cardano-db-sync" dbsync."cardano-db-sync:exe:cardano-db-sync")
               (mkPkg "cardano-db-sync-ng" dbsync."cardano-db-sync:exe:cardano-db-sync")
               (mkPkg "cardano-db-tool" dbsync."cardano-db-tool:exe:cardano-db-tool")
