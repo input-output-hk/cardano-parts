@@ -110,7 +110,7 @@
     };
 
     cardano-node-service-ng = {
-      url = "github:IntersectMBO/cardano-node?ref=refs/tags/12.0.0";
+      url = "github:IntersectMBO/cardano-node?ref=refs/tags/12.0.1";
       flake = false;
     };
 
@@ -130,7 +130,7 @@
     };
 
     cardano-submit-api-service-ng = {
-      url = "github:IntersectMBO/cardano-node?ref=refs/tags/12.0.0";
+      url = "github:IntersectMBO/cardano-node?ref=refs/tags/12.0.1";
       flake = false;
     };
 
@@ -140,7 +140,7 @@
     };
 
     cardano-tracer-service-ng = {
-      url = "github:IntersectMBO/cardano-node?ref=refs/tags/12.0.0";
+      url = "github:IntersectMBO/cardano-node?ref=refs/tags/12.0.1";
       flake = false;
     };
 
