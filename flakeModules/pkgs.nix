@@ -490,6 +490,7 @@ in
           addresses = upstream "github:IntersectMBO/cardano-addresses/b7387a1395e23e96f41ce07828e8a0ee32279bfb"; # 4.2.0
           census = upstream "github:input-output-hk/cardano-census/14fdac6050e2b0ce9926baaa9c2780ef7c46018e";
           dbsync = upstream "github:IntersectMBO/cardano-db-sync/c49b7268a2f33ed0eb2e3341ad8fa15005fddfad"; # 13.9.0.0
+          dbsync-ng = upstream "github:IntersectMBO/cardano-db-sync/6f455ba9f7bad6037702cf45771bc758376c26e9"; # preview-12
           node-release = upstream "github:IntersectMBO/cardano-node/206291115de9cc2c6661827e60748468062f421b"; # 11.2.4
           node-pre-release = upstream "github:IntersectMBO/cardano-node/3d11801b2dbec354dfcd66943981f553a6b0093b"; # 12.0.1
           signer = upstream "github:johnalotoski/cardano-signer/4108dd34b71b98e853a9aa1c2eb7403a74b39929";
@@ -567,9 +568,9 @@ in
               (mkPkg "cardano-cli" (node-release.cardano-cli // {version = "11.7.0.0";}))
               (mkPkg "cardano-cli-ng" (node-pre-release.cardano-cli // {version = "12.0.0.0";}))
               (mkPkg "cardano-db-sync" dbsync."cardano-db-sync:exe:cardano-db-sync")
-              (mkPkg "cardano-db-sync-ng" dbsync."cardano-db-sync:exe:cardano-db-sync")
+              (mkPkg "cardano-db-sync-ng" dbsync-ng."cardano-db-sync:exe:cardano-db-sync")
               (mkPkg "cardano-db-tool" dbsync."cardano-db-tool:exe:cardano-db-tool")
-              (mkPkg "cardano-db-tool-ng" dbsync."cardano-db-tool:exe:cardano-db-tool")
+              (mkPkg "cardano-db-tool-ng" dbsync-ng."cardano-db-tool:exe:cardano-db-tool")
               (mkPkg "cardano-faucet" faucet)
               (mkPkg "cardano-faucet-ng" faucet-ng)
               (mkPkg "cardano-node" (node-release.cardano-node // {version = "11.2.4";}))
@@ -577,7 +578,7 @@ in
               (mkPkg "cardano-ogmios" ogmiosFlake.packages.${system}.ogmios)
               (mkPkg "cardano-signer" signer.cardano-signer)
               (mkPkg "cardano-smash" dbsync.cardano-smash-server-no-basic-auth)
-              (mkPkg "cardano-smash-ng" dbsync.cardano-smash-server-no-basic-auth)
+              (mkPkg "cardano-smash-ng" dbsync-ng.cardano-smash-server-no-basic-auth)
               (mkPkg "cardano-submit-api" node-release.cardano-submit-api)
               (mkPkg "cardano-submit-api-ng" node-pre-release.cardano-submit-api)
               (mkPkg "cardano-testnet" node-release.cardano-testnet)

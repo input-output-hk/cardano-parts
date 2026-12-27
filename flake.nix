@@ -81,7 +81,7 @@
     };
 
     cardano-db-sync-schema-ng = {
-      url = "github:IntersectMBO/cardano-db-sync/13.9.0.0";
+      url = "github:IntersectMBO/cardano-db-sync?ref=refs/tags/preview-12";
       flake = false;
     };
 
@@ -100,7 +100,7 @@
     };
 
     cardano-db-sync-service-ng = {
-      url = "github:IntersectMBO/cardano-db-sync/13.9.0.0";
+      url = "github:IntersectMBO/cardano-db-sync?ref=refs/tags/preview-12";
       flake = false;
     };
 
