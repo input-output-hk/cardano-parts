@@ -1,5 +1,5 @@
 #!/usr/bin/env nix-shell
-#!nix-shell -i python -p python3Packages.docopt python3Packages.cbor2
+#!nix-shell -i python -p python3Packages.docopt
 
 """setup-delegation-accounts
 
@@ -15,8 +15,12 @@ Options:
     -n --num-accounts <INT>      Number of accounts to setup delegation
     -d --delegation-amount <INT> Set the amount of the pool delegations in lovelace; defaults to 10M ADA
 
+Environment:
+    UNSTABLE=true selects cardano-cli-ng. USE_SHELL_BINS=true takes precedence and uses cardano-cli.
+    ERA_CMD overrides the node era for transactions (conway, dijkstra or latest).
+    SQL generation with --print-only does not query a node.
+
 """
-import cbor2
 import json
 import os
 import subprocess
@@ -26,7 +30,7 @@ from lib import cli
 from pathlib import Path
 
 arguments = docopt(__doc__, version='setup-delegation-accounts 0.0')
-network_args = []
+cardano_cli = cli.cardanoCliStr()
 
 if arguments["--num-accounts"]:
   num_accounts = int(arguments["--num-accounts"])
@@ -50,8 +54,6 @@ if arguments["--testnet-magic"]:
 else:
   network_args = ["--mainnet"]
 
-last_txin = ""
-
 def initialize_root_key(mnemonic):
     cli_args = [
         "cardano-address",
@@ -69,61 +71,31 @@ def derive_account_key(root_key, public=False):
   return derive_child_key(root_key, f"1852H/1815H/0H", public=public)
 
 def derive_payment_address_cli_skey(payment_key_file_str):
-  # TODO: would be nice to just use cardano-addresses
-  # with open(payment_key_file, 'r') as file:
-  #   cborHex = json.load(file)["cborHex"]
-  #    binascii.hexlify(cbor2.loads(binascii.unhexlify(cborHex))).decode("ascii")
   with tempfile.NamedTemporaryFile("w+") as payment_vkey:
+    subprocess.run([
+        cardano_cli, "key", "verification-key",
+        "--signing-key-file", "/dev/stdin",
+        "--verification-key-file", payment_vkey.name
+    ], input=payment_key_file_str, text=True, check=True)
     cli_args = [
-        "bash",
-        "-c",
-        "cardano-cli latest key verification-key"
-        f" --signing-key-file <(echo '{payment_key_file_str}')"
-        f" --verification-key-file {payment_vkey.name}"
-    ]
-    p = subprocess.run(cli_args, input=None, capture_output=True, text=True)
-    if p.returncode != 0:
-        print(p.stderr)
-        raise Exception("Unknown error converting mnemonic to root key")
-    cli_args = [
-        "cardano-cli",
-        "latest",
+        cardano_cli,
         "address",
         "build",
         "--verification-key-file",
         payment_vkey.name,
         *network_args
     ]
-    p = subprocess.run(cli_args, input=None, capture_output=True, text=True)
-    if p.returncode != 0:
-        print(p.stderr)
-        raise Exception("Unknown error converting mnemonic to root key")
-    return p.stdout.rstrip()
+    return subprocess.check_output(cli_args, text=True).rstrip()
 
-# TODO: this doesn't work for mainnet
 def derive_stake_address(stake):
   cli_args = [
       "cardano-address",
       "address",
       "stake",
       "--network-tag",
-      "testnet"
+      "testnet" if arguments["--testnet-magic"] else "mainnet"
   ]
   p = subprocess.run(cli_args, input=stake, capture_output=True, text=True)
-  if p.returncode != 0:
-      print(p.stderr)
-      raise Exception(f"Unknown error deriving account key from root key")
-  return p.stdout.rstrip()
-
-def derive_payment_address(payment):
-  cli_args = [
-      "cardano-address",
-      "address",
-      "payment",
-      "--network-tag",
-      "testnet"
-  ]
-  p = subprocess.run(cli_args, input=payment, capture_output=True, text=True)
   if p.returncode != 0:
       print(p.stderr)
       raise Exception(f"Unknown error deriving account key from root key")
@@ -175,8 +147,7 @@ def derive_child_key(key, derivation, public=False, chain_code=True):
 
 def derive_stake_skey(stake_xsk):
   cli_args = [
-      "cardano-cli",
-      "latest",
+      cardano_cli,
       "key",
       "convert-cardano-address-key",
       "--shelley-stake-key",
@@ -192,18 +163,16 @@ def derive_stake_skey(stake_xsk):
   skey = p.stdout.rstrip()
   return skey
 
-def generateStakeRegistration(stake_vkey, file):
-  network_args = []
-  pparams = cli.getPParamsJson(*network_args)
+def generateStakeRegistration(stake_vkey, file, stake_deposit):
   cli_args = [
-      "cardano-cli",
-      "latest",
+      cardano_cli,
+      era,
       "stake-address",
       "registration-certificate",
       "--stake-verification-key",
       stake_vkey,
       "--key-reg-deposit-amt",
-      str(pparams["stakeAddressDeposit"]),
+      str(stake_deposit),
       "--out-file",
       file.name
   ]
@@ -213,13 +182,14 @@ def generateStakeRegistration(stake_vkey, file):
       raise Exception(f"Unknown error generating registration certificate")
   return
 
-def createTx(txin, stake_vkey, stake_skey, delegation_address, change_address, payment_signing_key_str, out_file, delegation_amount):
+def createTx(txin, stake_vkey, stake_skey, delegation_address, change_address, payment_signing_key_str, out_file, delegation_amount, stake_deposit):
   with tempfile.NamedTemporaryFile("w+") as stake_reg_cert, tempfile.NamedTemporaryFile("w+") as tx_body:
-    generateStakeRegistration(stake_vkey, stake_reg_cert)
-    new_lovelace = txin[1] - 2000000 - 200000 - delegation_amount
+    generateStakeRegistration(stake_vkey, stake_reg_cert, stake_deposit)
+    fee = 200000
+    new_lovelace = txin[1] - stake_deposit - fee - delegation_amount
     cli_args = [
-        "cardano-cli",
-        "latest",
+        cardano_cli,
+        era,
         "transaction",
         "build-raw",
         "--out-file",
@@ -231,8 +201,8 @@ def createTx(txin, stake_vkey, stake_skey, delegation_address, change_address, p
         "--tx-out",
         f"{delegation_address}+{delegation_amount}",
         "--fee",
-        "200000",
-        "--certificate",
+        str(fee),
+        "--certificate-file",
         stake_reg_cert.name
     ]
     p = subprocess.run(cli_args, input=None, capture_output=True, text=True)
@@ -244,9 +214,9 @@ def createTx(txin, stake_vkey, stake_skey, delegation_address, change_address, p
     return (f"{txid}#0", new_lovelace)
 
 def getLargestUtxoForAddress(address):
-    subprocess.run(["cardano-cli", "latest", "query", "utxo", "--out-file", "tmp_utxo.json", *network_args, "--address", address])
-    f = open("tmp_utxo.json")
-    utxo = json.load(f)
+    utxo = json.loads(subprocess.check_output([
+        cardano_cli, era, "query", "utxo", "--output-json", *network_args, "--address", address
+    ]))
     if not utxo:
       print("address has no available utxos")
       exit(1)
@@ -262,19 +232,18 @@ def getLargestUtxoForAddress(address):
     return txin
 
 def signTx(tx_body, utxo_signing_key_str, stake_skey_str, out_file):
-  cli_args = [
-    "bash",
-    "-c",
-    f"cardano-cli latest transaction sign --tx-body-file {tx_body.name}"
-    f" --signing-key-file <(echo '{utxo_signing_key_str}')"
-    f" --signing-key-file <(echo '{stake_skey_str}')"
-    f" --out-file {out_file}"
-  ]
-  p = subprocess.run(cli_args, input=None, capture_output=True, text=True)
-  if p.returncode != 0:
-      print(p.stderr)
-      raise Exception(f"Unknown error signing transaction")
-  cli_args = ["cardano-cli", "latest", "transaction", "txid", "--tx-file", out_file, "--output-text"]
+  # Pass both signing keys through file descriptors, keeping them out of argv.
+  with os.fdopen(os.memfd_create("stake-key"), "w+") as stake_key:
+    stake_key.write(stake_skey_str)
+    stake_key.seek(0)
+    subprocess.run([
+        cardano_cli, era, "transaction", "sign",
+        "--tx-body-file", tx_body.name,
+        "--signing-key-file", "/dev/stdin",
+        "--signing-key-file", f"/dev/fd/{stake_key.fileno()}",
+        "--out-file", out_file
+    ], input=utxo_signing_key_str, text=True, pass_fds=(stake_key.fileno(),), check=True)
+  cli_args = [cardano_cli, era, "transaction", "txid", "--tx-file", out_file, "--output-text"]
   p = subprocess.run(cli_args, input=None, capture_output=True, text=True)
   if p.returncode != 0:
       print(p.stderr)
@@ -282,7 +251,7 @@ def signTx(tx_body, utxo_signing_key_str, stake_skey_str, out_file):
   return p.stdout.rstrip()
 
 def sendTx(out_file):
-  cli_args = [ "cardano-cli", "latest", "transaction", "submit", "--tx-file", out_file, *network_args]
+  cli_args = [cardano_cli, era, "transaction", "submit", "--tx-file", out_file, *network_args]
   p = subprocess.run(cli_args, input=None, capture_output=True, text=True)
   if p.returncode != 0:
       print(p.stderr)
@@ -293,7 +262,6 @@ if arguments["--wallet-mnemonic"]:
     mnemonic = file.read().replace('\n', '')
   wallet_root_skey = initialize_root_key(mnemonic)
   wallet_account_skey = derive_account_key(wallet_root_skey, public=False)
-  wallet_account_vkey = derive_account_key(wallet_root_skey, public=True)
 else:
   print("Must specify wallet mnemonic")
   exit(1)
@@ -303,29 +271,37 @@ with open(utxo_signing_key, "r") as file:
   utxo_signing_key_str = file.read()
 payment_addr = derive_payment_address_cli_skey(utxo_signing_key_str)
 if not arguments["--print-only"]:
+  # The CLI's latest era can lag the node after a hard fork.
+  era = os.getenv("ERA_CMD")
+  if not era:
+    tip = json.loads(subprocess.check_output([cardano_cli, "query", "tip", *network_args]))
+    era = (tip.get("era") or "").lower()
+  if era not in ("latest", "conway", "dijkstra"):
+    raise ValueError(f"Unsupported era {era!r}. Expected conway, dijkstra or latest.")
+  stake_deposit = cli.getPParamsJson(*network_args, era=era)["stakeAddressDeposit"]
   txin = getLargestUtxoForAddress(payment_addr)
 
 faucetStakeSql = ""
 faucetDelegSql = ""
 for i in range(0, num_accounts):
-  with tempfile.NamedTemporaryFile("w+") as registration_cert:
-    stake_vkey_ext = derive_child_key(wallet_account_skey, f"2/{i}", public=True, chain_code=True)
+  stake_vkey_ext = derive_child_key(wallet_account_skey, f"2/{i}", public=True, chain_code=True)
+  delegation_address = derive_delegation_address(payment_addr, stake_vkey_ext)
+  if arguments["--print-only"]:
+    stake_address = derive_stake_address(stake_vkey_ext)
+    if i == 0:
+      faucetStakeSql="CREATE TABLE IF NOT EXISTS faucet_stake_addr AS (SELECT * FROM json_each_text('{"
+      faucetDelegSql="CREATE TABLE IF NOT EXISTS faucet_deleg_addr AS (SELECT * FROM json_each_text('{"
+
+    faucetStakeSql+=f'"{i}":"{stake_address}",'
+    faucetDelegSql+=f'"{i}":"{delegation_address}",'
+  else:
     stake_vkey = derive_child_key(wallet_account_skey, f"2/{i}", public=True, chain_code=False)
     stake_xsk = derive_child_key(wallet_account_skey, f"2/{i}", public=False)
     stake_skey = derive_stake_skey(stake_xsk)
-    stake_address = derive_stake_address(stake_vkey_ext)
-    delegation_address = derive_delegation_address(payment_addr, stake_vkey_ext)
-    if arguments["--print-only"]:
-      if i == 0:
-        faucetStakeSql="CREATE TABLE IF NOT EXISTS faucet_stake_addr AS (SELECT * FROM json_each_text('{"
-        faucetDelegSql="CREATE TABLE IF NOT EXISTS faucet_deleg_addr AS (SELECT * FROM json_each_text('{"
-
-      faucetStakeSql+=f'"{i}":"{stake_address}",'
-      faucetDelegSql+=f'"{i}":"{delegation_address}",'
-    else:
-      txin = createTx(txin, stake_vkey, stake_skey, delegation_address, payment_addr, utxo_signing_key_str, f"tx-deleg-account-{i:03}.txsigned", delegation_amount)
-      print(f"Setting up delegation for {i:03} and submitting the transaction")
-      sendTx(f"tx-deleg-account-{i:03}.txsigned")
+    out_file = f"tx-deleg-account-{i:03}.txsigned"
+    txin = createTx(txin, stake_vkey, stake_skey, delegation_address, payment_addr, utxo_signing_key_str, out_file, delegation_amount, stake_deposit)
+    print(f"Setting up delegation for {i:03} and submitting the transaction")
+    sendTx(out_file)
 
 if arguments["--print-only"]:
   faucetStakeSql = faucetStakeSql.rstrip(',') + "}'));"
