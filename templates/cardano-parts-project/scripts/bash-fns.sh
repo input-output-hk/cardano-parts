@@ -466,6 +466,52 @@ wait-for-mempool() (
   echo "Mempool is clear..."
 )
 
+# wait-for-tx TXID [seconds] waits for absence from this node's mempool.
+# An evicted or unseen tx is also absent. To wait for a spendable output,
+# use wait-for-tx "${txid}#0" (or another output index) before spending it.
+wait-for-tx() (
+  set -o pipefail
+  local target=${1:-} limit=${2:-600} deadline remaining ready message
+  local -a query
+  if [[ $# -gt 2 || ! $target =~ ^[[:xdigit:]]{64}(#(0|[1-9][0-9]*))?$ || ! $limit =~ ^[1-9][0-9]*$ ]]; then
+    echo "Usage: wait-for-tx TXID[#INDEX] [timeout-seconds]" >&2
+    return 2
+  fi
+
+  [[ -n "${CARDANO_CLI:-}" ]] || select_cardano_binaries
+  target=$(tr 'A-F' 'a-f' <<< "$target")
+  if [[ $target == *#* ]]; then
+    query=(utxo --tx-in "$target" --output-json)
+    message="$target is in the current UTxO set"
+  else
+    query=(tx-mempool tx-exists "$target")
+    message="$target is absent from the local mempool"
+  fi
+
+  echo "Waiting until $message..." >&2
+  deadline=$((SECONDS + limit))
+  while (( (remaining = deadline - SECONDS) > 0 )); do
+    if ! ready=$(timeout "$remaining" "$CARDANO_CLI" latest query "${query[@]}" |
+      jq -er --arg target "$target" '
+        if ($target | contains("#")) then has($target)
+        else .exists | select(type == "boolean") | not
+        end | tostring
+      '); then
+      echo "Failed to query $target" >&2
+      return 1
+    fi
+    if [[ $ready == true ]]; then
+      echo "$message"
+      return 0
+    fi
+    remaining=$((deadline - SECONDS))
+    (( remaining > 0 )) || break
+    sleep "$((remaining < 2 ? remaining : 2))" || return 1
+  done
+  echo "Timed out after ${limit}s waiting for $target" >&2
+  return 1
+)
+
 wait-for-tip() (
   TYPE="$1"
   TARGET="$2"

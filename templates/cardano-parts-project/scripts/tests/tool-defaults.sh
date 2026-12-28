@@ -80,6 +80,32 @@ just show-tool-defaults | awk '
     exit 1
   fi
   [[ $(readlink node.socket) == "$state/node-preprod.socket" ]]
+
+  # A busy mempool need not drain. Only the requested tx or output matters.
+  set_cardano_tools preview
+  export PATH="$tmp:$PATH"
+  txid=$(printf '%064x' 42)
+  cat > cardano-cli-ng <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  "latest query tx-mempool tx-exists "*)
+    if [[ -f polled ]]; then echo '{"exists":false}'; else echo '{"exists":true}'; fi ;;
+  "latest query utxo --tx-in "*" --output-json")
+    if [[ -f polled ]]; then printf '{"%s":{}}\n' "$5"; else echo '{}'; fi ;;
+  *) exit 1 ;;
+esac
+EOF
+  chmod +x cardano-cli-ng
+  sleep() { touch polled; }
+  wait-for-tx "$txid" 5 >/dev/null 2>&1
+  [[ -f polled ]]
+  rm polled
+  wait-for-tx "$txid#1" 5 >/dev/null 2>&1
+  [[ -f polled ]]
+  if CARDANO_CLI=false wait-for-tx "$txid" 1 >/dev/null 2>&1; then
+    echo "Mistook a failed query for an absent transaction" >&2
+    exit 1
+  fi
 )
 
 # The helpers should return on the first query using the selected binary.
