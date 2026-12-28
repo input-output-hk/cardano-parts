@@ -2169,18 +2169,18 @@ in {
 
             # Generate transaction: fee only, no deposits and no pledge outputs.
             if [ -z "''${UTXO:-}" ]; then
+              # Select the smallest lovelace-only input leaving at least 5 ADA change.
               UTXO=$(
-                "''${CARDANO_CLI_NO_ERA[@]}" latest query utxo \
+                "''${CARDANO_CLI_LATEST[@]}" query utxo \
                   --address "$CHANGE_ADDRESS" \
                   --testnet-magic "$TESTNET_MAGIC" \
-                | jq -r --arg fee "$FEE" 'to_entries
-                  |
-                    [
-                      sort_by(.value.value.lovelace)[]
-                        | select(.value.value.lovelace > ($fee | tonumber))
-                        | {"txin": .key, "address": .value.address, "amount": .value.value.lovelace}
-                    ]
-                  [0]'
+                  --output-json \
+                | jq -ec --argjson required "$((FEE + 5000000))" '
+                    to_entries
+                    | map(select((.value.value | length == 1) and .value.value.lovelace >= $required))
+                    | min_by(.value.value.lovelace)
+                    | . // error("No lovelace-only UTxO covers the fee plus 5 ADA (need \($required) lovelace)")
+                    | {txin: .key, amount: .value.value.lovelace}'
               )
             fi
 
