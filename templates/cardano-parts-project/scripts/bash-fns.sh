@@ -2,6 +2,39 @@
 #
 # Various bash helper fns which aren't used enough to move to just recipes.
 
+# The dev shell caches the pinned defaults. Standalone recipes load them once.
+load_cardano_defaults() {
+  if [[ -z "${CARDANO_ENV_DEFAULTS:-}" ]]; then
+    CARDANO_ENV_DEFAULTS=$(nix eval --json .#cardano-parts.lib.environmentDefaults) || return 1
+    export CARDANO_ENV_DEFAULTS
+  fi
+}
+
+select_cardano_binaries() {
+  CARDANO_BIN_SUFFIX=""
+  if [[ "${UNSTABLE:-}" == true && "${USE_SHELL_BINS:-}" != true ]]; then
+    CARDANO_BIN_SUFFIX=-ng
+  fi
+  CARDANO_CLI="cardano-cli$CARDANO_BIN_SUFFIX"
+}
+
+# Call inside a recipe or subshell so the defaults stay local to one network.
+set_cardano_tools() {
+  local defaults node_ng lib_ng mithril_ng
+  load_cardano_defaults || return 1
+  defaults=$(jq -er --arg network "$1" '
+    .[$network] | [.UNSTABLE, .UNSTABLE_LIB, .UNSTABLE_MITHRIL, .UNSTABLE_DBSYNC]
+    | if all(.[]; type == "boolean") then @tsv else error("Missing tool defaults for " + $network) end
+  ' <<< "$CARDANO_ENV_DEFAULTS") || return 1
+  # Only show-tool-defaults reads the DB Sync selection. It is fixed by Nix.
+  # shellcheck disable=SC2034
+  read -r node_ng lib_ng mithril_ng CARDANO_DBSYNC_NG <<< "$defaults"
+  export UNSTABLE="${UNSTABLE:-$node_ng}"
+  export UNSTABLE_LIB="${UNSTABLE_LIB:-$lib_ng}"
+  export UNSTABLE_MITHRIL="${UNSTABLE_MITHRIL:-$mithril_ng}"
+  select_cardano_binaries
+}
+
 # The cli era command group for era typed work: tx bodies and signatures.
 # These have to match the node era and `latest` still aliases conway, so
 # export ERA_CMD to the node era where it is newer. Same variable the
@@ -422,8 +455,9 @@ synth-epochs() (
 )
 
 wait-for-mempool() (
+  [[ -n "${CARDANO_CLI:-}" ]] || select_cardano_binaries
   while true; do
-      [ "$(cardano-cli latest query tx-mempool info | jq -re .numberOfTxs || true)" = "0" ] && break;
+    [ "$("$CARDANO_CLI" latest query tx-mempool info | jq -re .numberOfTxs || true)" = "0" ] && break
     echo "Waiting for the mempool to settle..."
     sleep 2
   done
@@ -433,9 +467,9 @@ wait-for-mempool() (
 wait-for-tip() (
   TYPE="$1"
   TARGET="$2"
-
+  [[ -n "${CARDANO_CLI:-}" ]] || select_cardano_binaries
   while true; do
-      [ "$(jq -re ".$TYPE" <<< "$(cardano-cli latest query tip)")" = "$TARGET" ] && break;
+    [ "$("$CARDANO_CLI" latest query tip | jq -re ".$TYPE" || true)" = "$TARGET" ] && break
     sleep 2
   done
 )

@@ -3,6 +3,7 @@
 # TODO: Move this to a docs generator
 #
 # Attributes available on flakeModule import:
+#   flake.cardano-parts.lib.environmentDefaults
 #   flake.cardano-parts.lib.opsLib
 #   flake.cardano-parts.lib.topologyLib
 #
@@ -22,8 +23,40 @@
     };
   };
 
+  toolDefaults = submodule {
+    options = lib.genAttrs ["UNSTABLE" "UNSTABLE_LIB" "UNSTABLE_MITHRIL" "UNSTABLE_DBSYNC"] (name:
+      mkOption {
+        type = types.bool;
+        description = mdDoc "Default value of ``${name}`` for this network.";
+      });
+  };
+
   libSubmodule = submodule {
     options = {
+      # Local tooling only. Colmena deployment pins are independent.
+      environmentDefaults = mkOption {
+        type = attrsOf toolDefaults;
+        readOnly = true;
+        description = mdDoc "Default pre-release selections for local nodes, recipes and process-compose.";
+        default = let
+          stable = {
+            UNSTABLE = false;
+            UNSTABLE_LIB = false;
+            UNSTABLE_MITHRIL = false;
+            UNSTABLE_DBSYNC = false;
+          };
+          next = builtins.mapAttrs (_: _: true) stable;
+        in {
+          mainnet = stable;
+          preprod = stable;
+          preview = next // {UNSTABLE_MITHRIL = false;};
+          dijkstra = stable;
+          sanchonet = next;
+          leios = stable // {UNSTABLE_LIB = true;};
+          demo = next;
+        };
+      };
+
       opsLib = mkOption {
         type = functionTo (attrsOf anything);
         description = mdDoc ''

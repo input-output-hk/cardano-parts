@@ -43,6 +43,10 @@ else:
     network_args = ["--mainnet"]
 
 last_txin = ""
+cardano_cli = cli.cardanoCliStr()
+era = os.getenv("ERA_CMD") or "latest"
+if era not in ("latest", "conway", "dijkstra"):
+    raise ValueError("Expected ERA_CMD to be latest, conway or dijkstra")
 
 
 def initialize_root_key(mnemonic):
@@ -68,7 +72,7 @@ def derive_payment_address_cli_skey(payment_key_file_str):
         cli_args = [
             "bash",
             "-c",
-            "cardano-cli key verification-key"
+            f"{cardano_cli} key verification-key"
             f" --signing-key-file <(echo '{payment_key_file_str}')"
             f" --verification-key-file {payment_vkey.name}"
         ]
@@ -77,7 +81,7 @@ def derive_payment_address_cli_skey(payment_key_file_str):
             print(p.stderr)
             raise Exception("Unknown error converting mnemonic to root key")
         cli_args = [
-            "cardano-cli",
+            cardano_cli,
             "address",
             "build",
             "--verification-key-file",
@@ -145,7 +149,7 @@ def generate_stake_skey(stake_xsk, file):
     cli_args = [
         "bash",
         "-c",
-        "cardano-cli latest key convert-cardano-address-key --shelley-stake-key"
+        f"{cardano_cli} {era} key convert-cardano-address-key --shelley-stake-key"
         f" --signing-key-file <(echo {stake_xsk})"
         f" --out-file {file.name}"
     ]
@@ -158,8 +162,8 @@ def generate_stake_skey(stake_xsk, file):
 
 def generate_stake_registration(stake_vkey, pparams, file):
     cli_args = [
-        "cardano-cli",
-        "latest",
+        cardano_cli,
+        era,
         "stake-address",
         "registration-certificate",
         "--stake-verification-key",
@@ -178,8 +182,8 @@ def generate_stake_registration(stake_vkey, pparams, file):
 
 def generate_stake_deregistration(stake_vkey, pparams, file):
     cli_args = [
-        "cardano-cli",
-        "latest",
+        cardano_cli,
+        era,
         "stake-address",
         "deregistration-certificate",
         "--stake-verification-key",
@@ -197,8 +201,8 @@ def generate_stake_deregistration(stake_vkey, pparams, file):
 
 def generate_stake_vote_delegation(stake_vkey, file):
     cli_args = [
-        "cardano-cli",
-        "latest",
+        cardano_cli,
+        era,
         "stake-address",
         "vote-delegation-certificate",
         "--stake-verification-key",
@@ -216,8 +220,8 @@ def generate_stake_vote_delegation(stake_vkey, file):
 def get_largest_utxo_for_address(address):
     p = subprocess.run(
         [
-            "cardano-cli",
-            "latest",
+            cardano_cli,
+            era,
             "query",
             "utxo",
             "--out-file",
@@ -252,7 +256,7 @@ def signTx(tx_body, utxo_signing_key_str, stake_signing_key, out_file):
     cli_args = [
         "bash",
         "-c",
-        f"cardano-cli latest transaction sign --tx-body-file {tx_body.name}"
+        f"{cardano_cli} {era} transaction sign --tx-body-file {tx_body.name}"
         f" --signing-key-file <(echo '{utxo_signing_key_str}')"
         f" --signing-key-file {stake_signing_key.name}"
         f" --out-file {out_file}"
@@ -261,7 +265,7 @@ def signTx(tx_body, utxo_signing_key_str, stake_signing_key, out_file):
     if p.returncode != 0:
         print(p.stderr)
         raise Exception("Unknown error signing transaction")
-    cli_args = ["cardano-cli", "latest", "transaction", "txid", "--output-text", "--tx-file", out_file]
+    cli_args = [cardano_cli, era, "transaction", "txid", "--output-text", "--tx-file", out_file]
     p = subprocess.run(cli_args, input=None, capture_output=True, text=True)
     if p.returncode != 0:
         print(p.stderr)
@@ -271,8 +275,8 @@ def signTx(tx_body, utxo_signing_key_str, stake_signing_key, out_file):
 
 def sendTx(out_file):
     cli_args = [
-        "cardano-cli",
-        "latest",
+        cardano_cli,
+        era,
         "transaction",
         "submit",
         "--tx-file",
@@ -287,8 +291,8 @@ def sendTx(out_file):
 
 def get_reward_balance(stake_address):
     cli_args = [
-        "cardano-cli",
-        "latest",
+        cardano_cli,
+        era,
         "query",
         "stake-address-info",
         "--address",
@@ -340,8 +344,8 @@ def createRecoveryTx(
         )
 
         cli_args = [
-            "cardano-cli",
-            "latest",
+            cardano_cli,
+            era,
             "transaction",
             "build-raw",
 
@@ -405,8 +409,8 @@ def createVoteDelegationTx(
         )
 
         cli_args = [
-            "cardano-cli",
-            "latest",
+            cardano_cli,
+            era,
             "transaction",
             "build-raw",
 
@@ -454,7 +458,7 @@ with open(utxo_signing_key, "r") as file:
     utxo_signing_key_str = file.read()
 
 network_args = []
-pparams = cli.getPParamsJson(*network_args)
+pparams = cli.getPParamsJson(*network_args, era=era)
 pv_major = pparams["protocolVersion"]["major"]
 payment_addr = derive_payment_address_cli_skey(utxo_signing_key_str)
 txin = get_largest_utxo_for_address(payment_addr)

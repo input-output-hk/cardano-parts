@@ -4,6 +4,21 @@ pkgs:
 with builtins;
 with pkgs;
 with lib; rec {
+  # Direct nix run callers may bypass the recipes. Keep custom networks
+  # untouched and preserve each non-empty override, including "false".
+  mkEnvironmentDefaults = defaults: variable: ''
+    case "''${${variable}:-}" in
+      ${concatStringsSep "\n" (mapAttrsToList (env: cfg: ''
+        ${escapeShellArg env})
+          export UNSTABLE="''${UNSTABLE:-${boolToString cfg.UNSTABLE}}"
+          export UNSTABLE_LIB="''${UNSTABLE_LIB:-${boolToString cfg.UNSTABLE_LIB}}"
+          export UNSTABLE_MITHRIL="''${UNSTABLE_MITHRIL:-${boolToString cfg.UNSTABLE_MITHRIL}}"
+          ;;
+      '')
+      defaults)}
+    esac
+  '';
+
   # Use the iohk-nix mkConfigHtml attr and transform the output to what mdbook expects
   generateStaticHTMLConfigs = pkgs: cardanoLib: environments: let
     cardano-deployment = cardanoLib.mkConfigHtml environments;

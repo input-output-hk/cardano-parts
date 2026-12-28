@@ -20,44 +20,17 @@ flake @ {inputs, ...}: {
     envCfgs = generateStaticHTMLConfigs pkgs cardanoLib environments;
     envCfgsNg = generateStaticHTMLConfigs pkgs cardanoLibNg environmentsNg;
 
-    # Node and dbsync versioning for local development testing.
-    envBinCfgs = {
-      mainnet = {
-        isCardanoLibNg = false;
-        isDbsyncNg = false;
-        isMithrilNg = false;
-        isNodeNg = false;
-        magic = getMagic "mainnet";
-      };
-      preprod = {
-        isCardanoLibNg = false;
-        isDbsyncNg = false;
-        isMithrilNg = false;
-        isNodeNg = false;
-        magic = getMagic "preprod";
-      };
-      preview = {
-        isCardanoLibNg = false;
-        isDbsyncNg = false;
-        isMithrilNg = false;
-        isNodeNg = false;
-        magic = getMagic "preview";
-      };
-      dijkstra = {
-        isCardanoLibNg = true;
-        isDbsyncNg = true;
-        isMithrilNg = true;
-        isNodeNg = true;
-        magic = getMagic "dijkstra";
-      };
-      sanchonet = {
-        isCardanoLibNg = true;
-        isDbsyncNg = true;
-        isMithrilNg = true;
-        isNodeNg = true;
-        magic = getMagic "sanchonet";
-      };
-    };
+    # Only these networks have process-compose stacks. The packages and
+    # configs are selected at evaluation time, before the stack is launched.
+    envBinCfgs = lib.genAttrs ["mainnet" "preprod" "preview" "dijkstra" "sanchonet"] (env: let
+      defaults = flake.config.flake.cardano-parts.lib.environmentDefaults.${env};
+    in {
+      isCardanoLibNg = defaults.UNSTABLE_LIB;
+      isDbsyncNg = defaults.UNSTABLE_DBSYNC;
+      isMithrilNg = defaults.UNSTABLE_MITHRIL;
+      isNodeNg = defaults.UNSTABLE;
+      magic = getMagic env;
+    });
 
     envVer = env: binCfg:
       if envBinCfgs.${env}.${binCfg}

@@ -246,6 +246,8 @@ in
               default = globalDefault isGlobal {
                 AWS_PROFILE = flakeCfg.cluster.infra.aws.profile;
                 AWS_REGION = flakeCfg.cluster.infra.aws.region;
+                # Avoid a flake evaluation on every recipe invocation.
+                CARDANO_ENV_DEFAULTS = builtins.toJSON flakeCfg.lib.environmentDefaults;
                 KMS = flakeCfg.cluster.infra.aws.kms;
                 SSH_CONFIG_FILE = ".ssh_config";
               };

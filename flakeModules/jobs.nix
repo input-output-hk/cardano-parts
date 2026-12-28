@@ -17,6 +17,7 @@ in {
       cardanoLibNg = localFlake.cardano-parts.pkgs.special.cardanoLibNg system;
       opsLib = localFlake.cardano-parts.lib.opsLib pkgs;
 
+      environmentDefaults = opsLib.mkEnvironmentDefaults localFlake.cardano-parts.lib.environmentDefaults "ENV";
       cfgPkgs = config.cardano-parts.pkgs;
       stdPkgs = with pkgs; [age coreutils fd jq moreutils sops];
 
@@ -420,6 +421,7 @@ in {
             export CC_DIR=''${CC_DIR:-"./workbench/custom/envs/custom/cc-keys"}
             export CC_EPOCH=''${CC_EPOCH:-1000000}
 
+            ${environmentDefaults}
             if [ "''${UNSTABLE_LIB:-}" = "true" ]; then
               export TEMPLATE_DIR=''${TEMPLATE_DIR:-"${localFlake.inputs.iohk-nix-ng}/cardano-lib/testnet-template"}
               echo "$TEMPLATE_DIR"
@@ -557,6 +559,7 @@ in {
             export GENESIS_DIR=''${GENESIS_DIR:-"./workbench/custom"}
             export CC_DIR=''${CC_DIR:-"./workbench/custom/envs/custom/cc-keys"}
 
+            ${environmentDefaults}
             if [ "''${UNSTABLE_LIB:-}" = "true" ]; then
               export TEMPLATE_DIR=''${TEMPLATE_DIR:-"${localFlake.inputs.iohk-nix-ng}/cardano-lib/testnet-template"}
             else
@@ -776,6 +779,7 @@ in {
             export CONSTITUTION_ANCHOR_DATAHASH=''${CONSTITUTION_ANCHOR_DATAHASH:-"0000000000000000000000000000000000000000000000000000000000000000"}
             export CONSTITUTION_ANCHOR_URL=''${CONSTITUTION_ANCHOR_URL:-""}
 
+            ${environmentDefaults}
             if [ "''${UNSTABLE_LIB:-}" = "true" ]; then
               export TEMPLATE_DIR=''${TEMPLATE_DIR:-"${localFlake.inputs.iohk-nix-ng}/cardano-lib/testnet-template"}
             else

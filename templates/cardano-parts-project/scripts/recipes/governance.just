@@ -51,16 +51,9 @@ query-gov-action-status ENV ACTION_ID ACTION_IDX:
       CLI_REF="github:input-output-hk/ouroboros-leios/{{leiosTag}}#cardano-cli-static"
     fi
     CARDANO_CLI="$(nix build -Lv "$CLI_REF" --no-link --print-out-paths)/bin/cardano-cli"
-  elif [ "${USE_SHELL_BINS:-}" = "true" ]; then
-    CARDANO_CLI="cardano-cli"
-  elif [ -n "${UNSTABLE:-}" ] && [ "${UNSTABLE:-}" != "true" ]; then
-    CARDANO_CLI="cardano-cli"
-  elif [ "${UNSTABLE:-}" = "true" ]; then
-    CARDANO_CLI="cardano-cli-ng"
-  elif [[ "$ENV" =~ ^mainnet$|^preprod$|^preview$ ]]; then
-    CARDANO_CLI="cardano-cli"
   else
-    CARDANO_CLI="cardano-cli-ng"
+    source scripts/bash-fns.sh
+    set_cardano_tools "$ENV"
   fi
 
   # ANSI color setup; use Unicode for jq color compatibility
@@ -970,16 +963,9 @@ vote-with-pool ENV POOL ACTION_ID ACTION_IDX VOTE:
       CLI_REF="github:input-output-hk/ouroboros-leios/{{leiosTag}}#cardano-cli-static"
     fi
     CARDANO_CLI="$(nix build -Lv "$CLI_REF" --no-link --print-out-paths)/bin/cardano-cli"
-  elif [ "${USE_SHELL_BINS:-}" = "true" ]; then
-    CARDANO_CLI="cardano-cli"
-  elif [ -n "${UNSTABLE:-}" ] && [ "${UNSTABLE:-}" != "true" ]; then
-    CARDANO_CLI="cardano-cli"
-  elif [ "${UNSTABLE:-}" = "true" ]; then
-    CARDANO_CLI="cardano-cli-ng"
-  elif [[ "$ENV" =~ ^mainnet$|^preprod$|^preview$ ]]; then
-    CARDANO_CLI="cardano-cli"
   else
-    CARDANO_CLI="cardano-cli-ng"
+    source scripts/bash-fns.sh
+    set_cardano_tools "$ENV"
   fi
 
   # The era command group must match the node's era. `latest` is an alias for

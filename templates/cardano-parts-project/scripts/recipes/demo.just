@@ -33,8 +33,8 @@ start-demo:
   export TESTNET_MAGIC="${TESTNET_MAGIC:-42}"
   export POOL_MARGIN="${POOL_MARGIN:-"0.5"}"
   export POOL_NAMES="${POOL_NAMES:-"sp-1 sp-2 sp-3"}"
-  export UNSTABLE="${UNSTABLE:-true}"
-  export UNSTABLE_LIB="${UNSTABLE_LIB:-true}"
+  source scripts/bash-fns.sh
+  set_cardano_tools demo
   export USE_CREATE_TESTNET_DATA="${USE_CREATE_TESTNET_DATA:-true}"
   export USE_ENCRYPTION="${USE_ENCRYPTION:-true}"
   export USE_DECRYPTION="${USE_DECRYPTION:-true}"
@@ -176,7 +176,7 @@ start-demo:
   # Only the CC member needs to approve the cost model, but CC and SPOs need to approve the HF
   echo "Submitting the CC vote for cost model..."
   ACTION_TX_ID=$(
-    cardano-cli latest query gov-state --testnet-magic "$TESTNET_MAGIC" \
+    "$CARDANO_CLI" latest query gov-state --testnet-magic "$TESTNET_MAGIC" \
       | jq -r '.proposals | map(select(.proposalProcedure.govAction.tag == "ParameterChange")) | .[0].actionId.txId'
   ) \
     DECISION=yes \
@@ -189,7 +189,7 @@ start-demo:
 
   echo "Submitting the CC vote for the Plomin hard fork..."
   export ACTION_TX_ID=$(
-    cardano-cli latest query gov-state --testnet-magic "$TESTNET_MAGIC" \
+    "$CARDANO_CLI" latest query gov-state --testnet-magic "$TESTNET_MAGIC" \
       | jq -r '.proposals | map(select(.proposalProcedure.govAction.tag == "HardForkInitiation")) | .[0].actionId.txId'
   )
   DECISION=yes \
@@ -261,8 +261,7 @@ start-demo-ng:
   export TESTNET_MAGIC="${TESTNET_MAGIC:-42}"
   export POOL_MARGIN="${POOL_MARGIN:-"0.5"}"
   export POOL_NAMES="${POOL_NAMES:-"sp-1 sp-2 sp-3"}"
-  export UNSTABLE="${UNSTABLE:-true}"
-  export UNSTABLE_LIB="${UNSTABLE_LIB:-true}"
+  set_cardano_tools demo
   export USE_ENCRYPTION="${USE_ENCRYPTION:-true}"
   export USE_DECRYPTION="${USE_DECRYPTION:-true}"
   export USE_NODE_CONFIG_BP="${USE_NODE_CONFIG_BP:-false}"
@@ -388,7 +387,7 @@ start-demo-ng:
   # Only the CC members need to approve the cost model, but both CCs and SPOs need to approve the HF.
   # Drep votes are disallowed during Conway bootstrapping.
   export ACTION_TX_ID=$(
-    cardano-cli latest query gov-state --testnet-magic "$TESTNET_MAGIC" \
+    "$CARDANO_CLI" latest query gov-state --testnet-magic "$TESTNET_MAGIC" \
       | jq -r '.proposals | map(select(.proposalProcedure.govAction.tag == "ParameterChange")) | .[0].actionId.txId'
   )
 
@@ -415,7 +414,7 @@ start-demo-ng:
   echo
 
   export ACTION_TX_ID=$(
-    cardano-cli latest query gov-state --testnet-magic "$TESTNET_MAGIC" \
+    "$CARDANO_CLI" latest query gov-state --testnet-magic "$TESTNET_MAGIC" \
       | jq -r '.proposals | map(select(.proposalProcedure.govAction.tag == "HardForkInitiation")) | .[0].actionId.txId'
   )
 
@@ -466,7 +465,7 @@ start-demo-ng:
     # To obtain the governance action from proposal query, we would have to wait for the next epoch.
     # Instead, we'll obtain the action id from the txid of the signed transaction body.
     export ACTION_TX_ID=$(
-      cardano-cli latest transaction txid --tx-file tx-create-constitution.txsigned | jq -r .txhash
+      "$CARDANO_CLI" latest transaction txid --tx-file tx-create-constitution.txsigned | jq -r .txhash
     )
 
     for i in $(seq 1 "$NUM_CC_KEYS"); do
@@ -497,7 +496,7 @@ start-demo-ng:
   fi
 
   echo "Submitting an intra-era PV11 hard fork action..."
-  PREV_GOV_ACTION=$(cardano-cli latest query gov-state --testnet-magic "$TESTNET_MAGIC" | jq -r '.nextRatifyState.nextEnactState.prevGovActionIds.HardFork')
+  PREV_GOV_ACTION=$("$CARDANO_CLI" latest query gov-state --testnet-magic "$TESTNET_MAGIC" | jq -r '.nextRatifyState.nextEnactState.prevGovActionIds.HardFork')
   PREV_GOV_ACTION_TX_ID=$(jq -r '.txId' <<< "$PREV_GOV_ACTION")
   PREV_GOV_ACTION_INDEX=$(jq '.govActionIx' <<< "$PREV_GOV_ACTION")
   PROPOSAL_ARGS=(
@@ -513,7 +512,7 @@ start-demo-ng:
   echo
 
   export ACTION_TX_ID=$(
-    cardano-cli latest query gov-state --testnet-magic "$TESTNET_MAGIC" \
+    "$CARDANO_CLI" latest query gov-state --testnet-magic "$TESTNET_MAGIC" \
       | jq -r '.proposals | map(select(.proposalProcedure.govAction.tag == "HardForkInitiation")) | .[0].actionId.txId'
   )
 

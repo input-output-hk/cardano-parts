@@ -92,6 +92,8 @@ in {
             mkdir -p "$DATA_DIR/config/custom"
             chmod -R +w "$DATA_DIR/config"
 
+            ${opsLib.mkEnvironmentDefaults flake.config.flake.cardano-parts.lib.environmentDefaults "ENVIRONMENT"}
+
             # The menu of environments that we ship as built-in envs
             if [ "''${UNSTABLE_LIB:-}" = "true" ]; then
               echo "Preparing environments using cardanoLibNg"

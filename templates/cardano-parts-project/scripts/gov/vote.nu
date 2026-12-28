@@ -87,23 +87,25 @@ def env-magic []: nothing -> record {
   }
 }
 # ─── small helpers ──────────────────────────────────────────────────────────
-# Pick the cardano-cli binary the rest of the repo would pick for this env.
-# Mirrors the selectCardanoCli logic in the Justfile/governance.just. `nenv` is
-# the node-env name (not the $env record).
-def select-cli [nenv: string, override: string] {
+# Share the pinned defaults with the Justfile, including when invoked directly.
+def select-cli [nenv: string, override: string]: nothing -> string {
   if ($override | is-not-empty) { return $override }
-  let unstable = ($env.UNSTABLE? | default "")
-  if ($env.USE_SHELL_BINS? | default "") == "true" {
-    "cardano-cli"
-  } else if ($unstable != "" and $unstable != "true") {
-    "cardano-cli"
-  } else if $unstable == "true" {
-    "cardano-cli-ng"
-  } else if ($nenv in (["mainnet", "preprod", "preview", "leios"] | append ($env.STABLE_CLI_ENVS? | default "" | split row " " | where {|e| $e != ""}))) {
-    "cardano-cli"
-  } else {
-    "cardano-cli-ng"
+  if $env.USE_SHELL_BINS? == "true" { return "cardano-cli" }
+  let unstable = $env.UNSTABLE? | default ""
+  if ($unstable | is-not-empty) {
+    return (if $unstable == "true" { "cardano-cli-ng" } else { "cardano-cli" })
   }
+  if $nenv in ($env.STABLE_CLI_ENVS? | default "" | split row " ") {
+    return "cardano-cli"
+  }
+  # Downstream-only networks default to -ng.
+  if $nenv not-in $std_env_magic { return "cardano-cli-ng" }
+  let defaults = if ($env.CARDANO_ENV_DEFAULTS? | is-empty) {
+    ^nix eval --json .#cardano-parts.lib.environmentDefaults | from json
+  } else {
+    $env.CARDANO_ENV_DEFAULTS | from json
+  }
+  if ($defaults | get $nenv | get UNSTABLE) { "cardano-cli-ng" } else { "cardano-cli" }
 }
 # The era command group must match the node's era. `latest` is an alias for the
 # newest stable era, so against a Dijkstra node it sends a Conway query and the
