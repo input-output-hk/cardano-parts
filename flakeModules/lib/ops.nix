@@ -4,15 +4,14 @@ pkgs:
 with builtins;
 with pkgs;
 with lib; rec {
-  # Direct nix run callers may bypass the recipes. Keep custom networks
-  # untouched and preserve each non-empty override, including "false".
+  # Named networks replace sourced defaults without changing operator overrides.
   mkEnvironmentDefaults = defaults: variable: ''
     case "''${${variable}:-}" in
       ${concatStringsSep "\n" (mapAttrsToList (env: cfg: ''
         ${escapeShellArg env})
-          export UNSTABLE="''${UNSTABLE:-${boolToString cfg.UNSTABLE}}"
-          export UNSTABLE_LIB="''${UNSTABLE_LIB:-${boolToString cfg.UNSTABLE_LIB}}"
-          export UNSTABLE_MITHRIL="''${UNSTABLE_MITHRIL:-${boolToString cfg.UNSTABLE_MITHRIL}}"
+          export CARDANO_DEFAULT_UNSTABLE=${boolToString cfg.UNSTABLE}
+          export CARDANO_DEFAULT_UNSTABLE_LIB=${boolToString cfg.UNSTABLE_LIB}
+          export CARDANO_DEFAULT_UNSTABLE_MITHRIL=${boolToString cfg.UNSTABLE_MITHRIL}
           ;;
       '')
       defaults)}

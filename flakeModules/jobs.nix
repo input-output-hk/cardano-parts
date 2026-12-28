@@ -91,7 +91,7 @@ in {
 
         if [ "''${USE_SHELL_BINS:-}" = "true" ]; then
           CARDANO_CLI_NO_ERA=("eval" "cardano-cli")
-        elif [ "''${UNSTABLE:-}" = "true" ]; then
+        elif [ "''${UNSTABLE:-''${CARDANO_DEFAULT_UNSTABLE:-false}}" = "true" ]; then
           CARDANO_CLI_NO_ERA=("eval" "${lib.getExe cfgPkgs.cardano-cli-ng}")
         else
           CARDANO_CLI_NO_ERA=("eval" "${lib.getExe cfgPkgs.cardano-cli}")
@@ -422,7 +422,7 @@ in {
             export CC_EPOCH=''${CC_EPOCH:-1000000}
 
             ${environmentDefaults}
-            if [ "''${UNSTABLE_LIB:-}" = "true" ]; then
+            if [ "''${UNSTABLE_LIB:-''${CARDANO_DEFAULT_UNSTABLE_LIB:-false}}" = "true" ]; then
               export TEMPLATE_DIR=''${TEMPLATE_DIR:-"${localFlake.inputs.iohk-nix-ng}/cardano-lib/testnet-template"}
               echo "$TEMPLATE_DIR"
             else
@@ -560,7 +560,7 @@ in {
             export CC_DIR=''${CC_DIR:-"./workbench/custom/envs/custom/cc-keys"}
 
             ${environmentDefaults}
-            if [ "''${UNSTABLE_LIB:-}" = "true" ]; then
+            if [ "''${UNSTABLE_LIB:-''${CARDANO_DEFAULT_UNSTABLE_LIB:-false}}" = "true" ]; then
               export TEMPLATE_DIR=''${TEMPLATE_DIR:-"${localFlake.inputs.iohk-nix-ng}/cardano-lib/testnet-template"}
             else
               export TEMPLATE_DIR=''${TEMPLATE_DIR:-"${localFlake.inputs.iohk-nix}/cardano-lib/testnet-template"}
@@ -780,7 +780,7 @@ in {
             export CONSTITUTION_ANCHOR_URL=''${CONSTITUTION_ANCHOR_URL:-""}
 
             ${environmentDefaults}
-            if [ "''${UNSTABLE_LIB:-}" = "true" ]; then
+            if [ "''${UNSTABLE_LIB:-''${CARDANO_DEFAULT_UNSTABLE_LIB:-false}}" = "true" ]; then
               export TEMPLATE_DIR=''${TEMPLATE_DIR:-"${localFlake.inputs.iohk-nix-ng}/cardano-lib/testnet-template"}
             else
               export TEMPLATE_DIR=''${TEMPLATE_DIR:-"${localFlake.inputs.iohk-nix}/cardano-lib/testnet-template"}

@@ -11,7 +11,7 @@ alias tf := tofu
 
 # Defaults
 null := ""
-stateDir := "STATEDIR=" + statePrefix / "$(basename $(git remote get-url origin))"
+stateDir := "STATEDIR=" + statePrefix / '$(basename -- "$(git remote get-url origin)")'
 statePrefix := "~/.local/share"
 
 # Machines provisioned directly by tofu, not managed by colmena/NixOS
@@ -636,10 +636,12 @@ save-ssh-config:
   $key.values.content | (parse --regex '(?ms)(.*)\n').capture0 | to text | save --force .ssh_config
   chmod 0600 .ssh_config
 
-# Set the shell's default node env - outputs export commands to stdout for sourcing
+# Set the shell's node connection and tool defaults for a network
 set-default-cardano-env ENV TESTNET_MAGIC=null:
   #!/usr/bin/env bash
   set -euo pipefail
+  # Propagate failures through source <(...) instead of sourcing an empty file.
+  trap 'echo "return 1"' EXIT
   {{checkEnv}}
   {{stateDir}}
 
@@ -649,15 +651,21 @@ set-default-cardano-env ENV TESTNET_MAGIC=null:
     exit 1
   fi
 
-  >&2 echo "Linking: $(ln -sfv "$STATEDIR/node-{{ENV}}.socket" node.socket)"
-  >&2 echo "Linking: $(ln -sfv "$STATEDIR/node-{{ENV}}.log" node.log)"
+  source scripts/bash-fns.sh
+  set_cardano_tools "$ENV"
+
+  ln -sfv "$STATEDIR/node-$ENV.socket" node.socket >&2
+  ln -sfv "$STATEDIR/node-$ENV.log" node.log >&2
   >&2 echo ""
   >&2 echo "To set environment variables in your shell, run:"
   >&2 echo "  source <(just set-default-cardano-env \"{{ENV}}\")"
 
-  echo "export CARDANO_NODE_SOCKET_PATH=\"$(pwd)/node.socket\""
-  echo "export CARDANO_NODE_NETWORK_ID=\"$MAGIC\""
-  echo "export TESTNET_MAGIC=\"$MAGIC\""
+  trap - EXIT
+  printf 'export CARDANO_NODE_SOCKET_PATH=%q\n' "$PWD/node.socket"
+  printf 'export CARDANO_NODE_NETWORK_ID=%q\nexport TESTNET_MAGIC=%q\n' "$MAGIC" "$MAGIC"
+  printf 'export CARDANO_DEFAULT_UNSTABLE=%q\n' "$CARDANO_DEFAULT_UNSTABLE"
+  printf 'export CARDANO_DEFAULT_UNSTABLE_LIB=%q\n' "$CARDANO_DEFAULT_UNSTABLE_LIB"
+  printf 'export CARDANO_DEFAULT_UNSTABLE_MITHRIL=%q\n' "$CARDANO_DEFAULT_UNSTABLE_MITHRIL"
 
 # Show local tool selections with current overrides for one or all networks
 show-tool-defaults ENV="":
@@ -675,10 +683,12 @@ show-tool-defaults ENV="":
   while IFS= read -r network; do
     (
       set_cardano_tools "$network"
-      row "$network" "$CARDANO_CLI" "$UNSTABLE" "$UNSTABLE_LIB" "$UNSTABLE_MITHRIL" "$CARDANO_DBSYNC_NG"
+      row "$network" "$CARDANO_CLI" "${UNSTABLE:-$CARDANO_DEFAULT_UNSTABLE}" \
+        "${UNSTABLE_LIB:-$CARDANO_DEFAULT_UNSTABLE_LIB}" "${UNSTABLE_MITHRIL:-$CARDANO_DEFAULT_UNSTABLE_MITHRIL}" "$CARDANO_DBSYNC_NG"
     )
   done <<< "$networks"
   echo
+  echo "UNSTABLE, UNSTABLE_LIB and UNSTABLE_MITHRIL override the selected network's defaults."
   echo "Process-compose uses the Nix defaults, including DB Sync, regardless of shell overrides."
   echo "Leios start-node and pinned CLI recipes use the prototype binaries."
 
@@ -1103,7 +1113,7 @@ truncate-chain ENV SLOT LEDGER_TYPE="in-mem":
 
   nix run .#job-gen-env-config &> /dev/null
   configs=environments
-  if [[ "$UNSTABLE_LIB" == true ]]; then
+  if [[ "${UNSTABLE_LIB:-$CARDANO_DEFAULT_UNSTABLE_LIB}" == true ]]; then
     configs=environments-pre
   fi
   cp "result/$configs/config/{{ENV}}/"* "$STATEDIR/config/{{ENV}}/"

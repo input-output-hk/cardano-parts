@@ -10,17 +10,21 @@ load_cardano_defaults() {
   fi
 }
 
+use_cardano_ng() {
+  [[ ${UNSTABLE:-${CARDANO_DEFAULT_UNSTABLE:-false}} == true && ${USE_SHELL_BINS:-} != true ]]
+}
+
 select_cardano_binaries() {
   CARDANO_BIN_SUFFIX=""
-  if [[ "${UNSTABLE:-}" == true && "${USE_SHELL_BINS:-}" != true ]]; then
+  if use_cardano_ng; then
     CARDANO_BIN_SUFFIX=-ng
   fi
   CARDANO_CLI="cardano-cli$CARDANO_BIN_SUFFIX"
 }
 
-# Call inside a recipe or subshell so the defaults stay local to one network.
+# A named network replaces sourced defaults. Only the operator sets UNSTABLE*.
 set_cardano_tools() {
-  local defaults node_ng lib_ng mithril_ng
+  local defaults
   load_cardano_defaults || return 1
   defaults=$(jq -er --arg network "$1" '
     .[$network] | [.UNSTABLE, .UNSTABLE_LIB, .UNSTABLE_MITHRIL, .UNSTABLE_DBSYNC]
@@ -28,10 +32,8 @@ set_cardano_tools() {
   ' <<< "$CARDANO_ENV_DEFAULTS") || return 1
   # Only show-tool-defaults reads the DB Sync selection. It is fixed by Nix.
   # shellcheck disable=SC2034
-  read -r node_ng lib_ng mithril_ng CARDANO_DBSYNC_NG <<< "$defaults"
-  export UNSTABLE="${UNSTABLE:-$node_ng}"
-  export UNSTABLE_LIB="${UNSTABLE_LIB:-$lib_ng}"
-  export UNSTABLE_MITHRIL="${UNSTABLE_MITHRIL:-$mithril_ng}"
+  read -r CARDANO_DEFAULT_UNSTABLE CARDANO_DEFAULT_UNSTABLE_LIB CARDANO_DEFAULT_UNSTABLE_MITHRIL CARDANO_DBSYNC_NG <<< "$defaults"
+  export CARDANO_DEFAULT_UNSTABLE CARDANO_DEFAULT_UNSTABLE_LIB CARDANO_DEFAULT_UNSTABLE_MITHRIL
   select_cardano_binaries
 }
 
@@ -281,7 +283,7 @@ run-node-faketime() (
   set -x
   if [ "${USE_SHELL_BINS:-}" = "true" ]; then
     CMD=$(alias cardano-node | cut -d"'" -f2)
-  elif [ "${UNSTABLE:-}" = "true" ]; then
+  elif use_cardano_ng; then
     CMD="cardano-node-ng"
   else
     CMD="cardano-node"
@@ -418,7 +420,7 @@ synth-restore() (
 synth-slots() (
   if [ "${USE_SHELL_BINS:-}" = "true" ]; then
     CMD=$(alias db-synthesizer | cut -d"'" -f2)
-  elif [ "${UNSTABLE:-}" = "true" ]; then
+  elif use_cardano_ng; then
     CMD="db-synthesizer-ng"
   else
     CMD="db-synthesizer"
@@ -438,7 +440,7 @@ synth-slots() (
 synth-epochs() (
   if [ "${USE_SHELL_BINS:-}" = "true" ]; then
     CMD=$(alias db-synthesizer | cut -d"'" -f2)
-  elif [ "${UNSTABLE:-}" = "true" ]; then
+  elif use_cardano_ng; then
     CMD="db-synthesizer-ng"
   else
     CMD="db-synthesizer"

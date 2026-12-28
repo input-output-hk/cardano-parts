@@ -4,12 +4,10 @@ import subprocess
 from typing import Any
 
 def cardanoCliStr() -> str:
-    if(os.getenv('USE_SHELL_BINS') == "true"):
-        return("cardano-cli")
-    elif(os.getenv('UNSTABLE') == "true"):
-        return("cardano-cli-ng")
-    else:
-        return("cardano-cli")
+    unstable = os.getenv("UNSTABLE") or os.getenv("CARDANO_DEFAULT_UNSTABLE")
+    if unstable == "true" and os.getenv("USE_SHELL_BINS") != "true":
+        return "cardano-cli-ng"
+    return "cardano-cli"
 
 
 def createTransaction(start, end, txin, payments_txouts, utxo_address, utxo_signing_key_str, *network_args) -> tuple:

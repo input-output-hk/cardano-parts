@@ -95,7 +95,7 @@ in {
             ${opsLib.mkEnvironmentDefaults flake.config.flake.cardano-parts.lib.environmentDefaults "ENVIRONMENT"}
 
             # The menu of environments that we ship as built-in envs
-            if [ "''${UNSTABLE_LIB:-}" = "true" ]; then
+            if [ "''${UNSTABLE_LIB:-''${CARDANO_DEFAULT_UNSTABLE_LIB:-false}}" = "true" ]; then
               echo "Preparing environments using cardanoLibNg"
               ${copyEnvsTemplate cardanoLibNg}
             else
@@ -137,7 +137,7 @@ in {
               }
 
               if [ "$(mithrilAttr "$ENVIRONMENT" "MITHRIL_ENV")" = "true" ]; then
-                if [ "''${UNSTABLE_MITHRIL:-}" = "true" ]; then
+                if [ "''${UNSTABLE_MITHRIL:-''${CARDANO_DEFAULT_UNSTABLE_MITHRIL:-false}}" = "true" ]; then
                   MITHRIL_CLIENT="${config.cardano-parts.pkgs.mithril-client-cli-ng}/bin/mithril-client"
                 else
                   MITHRIL_CLIENT="${config.cardano-parts.pkgs.mithril-client-cli}/bin/mithril-client"
@@ -264,7 +264,7 @@ in {
                 echo "cardano-node run ''${args[*]} ''${RTS_FLAGS:+''${RTS_FLAGS[*]}}"
                 exec cardano-node run "''${args[@]}" ''${RTS_FLAGS:+''${RTS_FLAGS[@]}}
               fi
-            elif [ "''${UNSTABLE:-}" = "true" ]; then
+            elif [ "''${UNSTABLE:-''${CARDANO_DEFAULT_UNSTABLE:-false}}" = "true" ]; then
               echo "${getExe cfgPkgs.cardano-node-ng} run ''${args[*]} ''${RTS_FLAGS:+''${RTS_FLAGS[*]}}"
               exec ${getExe cfgPkgs.cardano-node-ng} run "''${args[@]}" ''${RTS_FLAGS:+''${RTS_FLAGS[@]}}
             else
