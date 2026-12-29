@@ -11,8 +11,8 @@
 #     to "/var/lib/node-textfile" via mkDefault when the consumer doesn't
 #     override it)
 #   * Requires profile-cardano-node-group (auto-sets shareNodeSocket = true)
-#   * Import on exactly one host per environment to avoid duplicate alerts
-#   * Cadence is paired with cardano_cc_metrics_stale in cardano-committee.nix-import
+#   * Prefer two collectors per environment with deduplicated alerts
+#   * Match the timer to the freshness threshold in cardano-committee.nix-import
 #
 # # README
 # ## Constitutional-committee state monitoring
@@ -27,9 +27,8 @@
 #
 # ### Enabling
 #
-# Import `profile-cardano-committee-monitor` on exactly **one** host per
-# environment, alongside `profile-grafana-alloy` and
-# `profile-cardano-node-group`:
+# Import `profile-cardano-committee-monitor` alongside `profile-grafana-alloy`
+# and `profile-cardano-node-group` on each collector host.
 #
 #     {
 #       imports = [
@@ -50,12 +49,26 @@
 # the unit's `inherit (config.environment.variables) CARDANO_NODE_*` throws
 # a native Nix evaluation error before any assertion can fire.
 #
-# ### One host per environment
+# ### Redundant collectors
 #
-# Importing the profile on more than one host per environment produces
-# duplicate Prometheus series differing only by `instance`, and every alert
-# fires once per duplicate host. The current implementation does not enforce
-# single-host import; it is a documented expectation.
+# Deploy **two collectors per environment**, preferably in different regions,
+# so committee expiration alerts continue if one host fails. Each collector
+# publishes separate series labelled by `instance`.
+#
+# Committee alerts use the freshest report per environment and omit
+# `instance` so switching collectors does not duplicate member alerts.
+# The rules warn if only one collector reports fresh data for 15 minutes
+# or a collector timer stays inactive for 10 minutes. They page if an
+# expected environment has no fresh reports for 10 minutes.
+#
+# ### Expected environments
+#
+# The absence rule derives environments from the Colmena inventory. An
+# environment qualifies if at least one host has `enableAlertCount` set,
+# a positive `aws.instance.count` and `services.cardano-node.enable` set.
+# This check is independent of the collector profile so removing both
+# collectors still triggers a page. Run `just tofu grafana apply` after
+# adding or retiring an environment to refresh the rule.
 #
 # ### Tuning thresholds
 #
@@ -70,12 +83,9 @@
 # ### Cadence is hardcoded
 #
 # The collector runs `OnCalendar=hourly` (with `RandomizedDelaySec=600`).
-# The cadence is paired with the `cardano_cc_metrics_stale` threshold of
-# 5400 seconds in the alert file: any miss longer than ~90 minutes trips
-# the alert. The two values live in separate Nix evaluations and cannot be
-# cross-checked by assertion — if you change the cadence (e.g. via
-# `lib.mkForce` on `systemd.timers.cardano-committee-monitor`), change the
-# staleness threshold in the alert file in the same PR.
+# The alert rules consider a report stale after 5400 seconds (90 minutes).
+# If you override `systemd.timers.cardano-committee-monitor`, adjust the
+# freshness threshold in the alert file in the same PR.
 {
   flake.nixosModules.profile-cardano-committee-monitor = {
     config,
@@ -149,9 +159,8 @@
             systemd.services.cardano-committee-monitor = {
               description = "Collect cardano constitutional-committee state metrics";
 
-              # Soft Wants= (not Requires=) so the timer still fires if
-              # cardano-node is wedged, surfacing as cardano_cc_metrics_stale
-              # rather than silently skipped runs.
+              # Wants= lets the collector attempt a run even if cardano-node
+              # fails to start. A failed run leaves the old report in place.
               after = ["cardano-node.service" "cardano-node-socket-share.service"];
               wants = ["cardano-node.service"];
 
@@ -185,9 +194,8 @@
               wantedBy = ["timers.target"];
               timerConfig = {
                 Unit = "cardano-committee-monitor.service";
-                # Paired with cardano_cc_metrics_stale (5400s) in
-                # cardano-committee.nix-import. The two live in separate
-                # evaluations and can't be cross-checked; change together.
+                # Keep the 5400s freshness threshold in
+                # cardano-committee.nix-import in sync with this timer.
                 OnCalendar = "hourly";
                 # Spread cardano-cli load across the first 10m of the hour
                 # so synchronised redeploys don't queue queries.
