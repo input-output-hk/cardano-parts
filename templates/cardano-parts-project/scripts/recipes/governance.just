@@ -9,11 +9,6 @@ query-gov-action-status ENV ACTION_ID ACTION_IDX:
   set -euo pipefail
   {{checkEnvWithoutOverride}}
 
-  if ! [[ "$ENV" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$|^demo$|^leios$ ]]; then
-    echo "Error: only node environments for mainnet, preprod, preview, dijkstra, demo and leios are supported"
-    exit 1
-  fi
-
   source <(just set-default-cardano-env "{{ENV}}")
   echo
 
@@ -51,9 +46,6 @@ query-gov-action-status ENV ACTION_ID ACTION_IDX:
       CLI_REF="github:input-output-hk/ouroboros-leios/{{leiosTag}}#cardano-cli-static"
     fi
     CARDANO_CLI="$(nix build -Lv "$CLI_REF" --no-link --print-out-paths)/bin/cardano-cli"
-  else
-    source scripts/bash-fns.sh
-    set_cardano_tools "$ENV"
   fi
 
   # ANSI color setup; use Unicode for jq color compatibility
@@ -905,11 +897,6 @@ vote ENV ACTION_ID ACTION_IDX *ARGS:
   set -euo pipefail
   {{checkEnvWithoutOverride}}
 
-  if ! [[ "$ENV" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$|^leios$|^demo$ ]]; then
-    echo "Error: only node environments for mainnet, preprod, preview, dijkstra, leios and demo are supported"
-    exit 1
-  fi
-
   # Export the node socket + testnet magic the voting tool expects.
   source <(just set-default-cardano-env "{{ENV}}")
   echo
@@ -921,11 +908,6 @@ vote-with-pool ENV POOL ACTION_ID ACTION_IDX VOTE:
   #!/usr/bin/env bash
   set -euo pipefail
   {{checkEnvWithoutOverride}}
-
-  if ! [[ "$ENV" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$|^demo$|^leios$ ]]; then
-    echo "Error: only node environments for mainnet, preprod, preview, dijkstra, demo and leios are supported"
-    exit 1
-  fi
 
   source <(just set-default-cardano-env "{{ENV}}")
   echo
@@ -963,9 +945,6 @@ vote-with-pool ENV POOL ACTION_ID ACTION_IDX VOTE:
       CLI_REF="github:input-output-hk/ouroboros-leios/{{leiosTag}}#cardano-cli-static"
     fi
     CARDANO_CLI="$(nix build -Lv "$CLI_REF" --no-link --print-out-paths)/bin/cardano-cli"
-  else
-    source scripts/bash-fns.sh
-    set_cardano_tools "$ENV"
   fi
 
   # The era command group must match the node's era. `latest` is an alias for

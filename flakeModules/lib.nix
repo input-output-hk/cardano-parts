@@ -23,21 +23,28 @@
     };
   };
 
-  toolDefaults = submodule {
-    options = lib.genAttrs ["UNSTABLE" "UNSTABLE_LIB" "UNSTABLE_MITHRIL" "UNSTABLE_DBSYNC"] (name:
-      mkOption {
-        type = types.bool;
-        description = mdDoc "Default value of ``${name}`` for this network.";
-      });
+  networkDefaults = submodule {
+    options =
+      {
+        magic = mkOption {
+          type = types.ints.u32;
+          description = mdDoc "Network magic used by local Cardano tools.";
+        };
+      }
+      // lib.genAttrs ["UNSTABLE" "UNSTABLE_LIB" "UNSTABLE_MITHRIL" "UNSTABLE_DBSYNC"] (name:
+        mkOption {
+          type = types.bool;
+          description = mdDoc "Default value of ``${name}`` for this network.";
+        });
   };
 
   libSubmodule = submodule {
     options = {
       # Local tooling only. Colmena deployment pins are independent.
       environmentDefaults = mkOption {
-        type = attrsOf toolDefaults;
+        type = attrsOf networkDefaults;
         readOnly = true;
-        description = mdDoc "Default pre-release selections for local nodes, recipes and process-compose.";
+        description = mdDoc "Supported local networks, network magics and tool defaults for recipes, jobs and process-compose.";
         default = let
           stable = {
             UNSTABLE = false;
@@ -47,12 +54,22 @@
           };
           next = builtins.mapAttrs (_: _: true) stable;
         in {
-          mainnet = stable;
-          preprod = stable;
-          preview = next // {UNSTABLE_MITHRIL = false;};
-          dijkstra = stable;
-          leios = stable // {UNSTABLE_LIB = true;};
-          demo = next;
+          mainnet = stable // {magic = 764824073;};
+          preprod = stable // {magic = 1;};
+          preview =
+            next
+            // {
+              magic = 2;
+              UNSTABLE_MITHRIL = false;
+            };
+          dijkstra = stable // {magic = 6;};
+          leios =
+            stable
+            // {
+              magic = 164;
+              UNSTABLE_LIB = true;
+            };
+          demo = next // {magic = 42;};
         };
       };
 

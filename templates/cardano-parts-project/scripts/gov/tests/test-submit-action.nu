@@ -237,6 +237,11 @@ def run-case [test: record] {
         }
       } | to json | save rationale.json
       "{}" | save guard.plutus
+      $env.CARDANO_ENV_DEFAULTS = ({
+        leios: {magic: 164}
+        mainnet: {magic: 764824073}
+      } | to json -r)
+      $env.EXTRA_ENV_MAGIC = "{}"
       $env.TESTNET_MAGIC = "164"
       $env.CARDANO_NODE_SOCKET_PATH = "/mock.socket"
       $env.TMPDIR = $root | path join private-tmp

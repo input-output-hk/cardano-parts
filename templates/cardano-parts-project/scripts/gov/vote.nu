@@ -61,33 +61,10 @@
 #
 # DEPENDENCIES: just (sops-decrypt-binary), cardano-cli (or cardano-cli-ng),
 # jq, and for orchestrator-CC: orchestrator-cli. All provided by the devShell.
-# Baked-in Cardano network magics: the public networks, the iohk-nix testnets
-# (dijkstra, leios), and the default local cluster (demo). These are standard
-# enough to live here (dijkstra/leios come from iohk-nix and are heading into
-# the cardano book). Additional downstream-only envs are supplied via the
-# EXTRA_ENV_MAGIC env var (a JSON object of "<env>: <magic>" pairs), typically
-# exported from custom.just, e.g.: export EXTRA_ENV_MAGIC := '{"myenv":"999"}'
-const std_env_magic = {
-  mainnet: "764824073"
-  preprod: "1"
-  preview: "2"
-  dijkstra: "6"
-  leios: "164"
-  demo: "42"
-}
-# Env -> testnet magic, merging the standard networks with any downstream extras.
-# Used to verify the sourced node env matches the env being voted on, and (via
-# its keys) as the accepted-env allow-list. Matches checkEnvWithoutOverride in
-# the Justfile.
-def env-magic []: nothing -> record {
-  let extra = ($env.EXTRA_ENV_MAGIC? | default "" | str trim)
-  if ($extra | is-empty) { $std_env_magic } else {
-    $std_env_magic | merge ($extra | from json)
-  }
-}
+use ../lib/cardano-env.nu cardano-network
 # ─── small helpers ──────────────────────────────────────────────────────────
 # Share the pinned defaults with the Justfile, including when invoked directly.
-def select-cli [nenv: string, override: string]: nothing -> string {
+def select-cli [nenv: string, override: string, --unstable-default]: nothing -> string {
   if ($override | is-not-empty) { return $override }
   if $env.USE_SHELL_BINS? == "true" { return "cardano-cli" }
   let unstable = $env.UNSTABLE? | default ""
@@ -97,14 +74,7 @@ def select-cli [nenv: string, override: string]: nothing -> string {
   if $nenv in ($env.STABLE_CLI_ENVS? | default "" | split row " ") {
     return "cardano-cli"
   }
-  # Downstream-only networks default to -ng.
-  if $nenv not-in $std_env_magic { return "cardano-cli-ng" }
-  let defaults = if ($env.CARDANO_ENV_DEFAULTS? | is-empty) {
-    ^nix eval --json .#cardano-parts.lib.environmentDefaults | from json
-  } else {
-    $env.CARDANO_ENV_DEFAULTS | from json
-  }
-  if ($defaults | get $nenv | get UNSTABLE) { "cardano-cli-ng" } else { "cardano-cli" }
+  if $unstable_default { "cardano-cli-ng" } else { "cardano-cli" }
 }
 # The era command group must match the node's era. `latest` is an alias for the
 # newest stable era, so against a Dijkstra node it sends a Conway query and the
@@ -707,12 +677,7 @@ def main [
   --yes                       # Auto-confirm submit prompts (only meaningful with --submit)
   --dry-run                   # Discover, prompt and report the plan; build nothing
 ]: nothing -> nothing {
-  let allowed_envs = (env-magic | columns)
-  if $node_env not-in $allowed_envs {
-    error make --unspanned {
-      msg: $"Unsupported env '($node_env)'. One of: ($allowed_envs | str join ', ')"
-    }
-  }
+  let network = cardano-network $node_env --extras
   if $decision not-in [yes, no, abstain] {
     error make --unspanned {
       msg: $"--decision must be yes, no or abstain \(got '($decision)'\)"
@@ -722,9 +687,8 @@ def main [
   # anchors — both the anchor-hash computation and `transaction build`, which
   # re-validates the anchor — without requiring IPFS_GATEWAY_URI; respect it when set.
   $env.IPFS_GATEWAY_URI = ($env.IPFS_GATEWAY_URI? | default "https://gateway.pinata.cloud")
-  let expected_magic = (env-magic | get $node_env)
-  let magic = (require-node-env $node_env $expected_magic)
-  let cli_bin = (select-cli $node_env $cli)
+  let magic = require-node-env $node_env $network.magic
+  let cli_bin = select-cli $node_env $cli --unstable-default=$network.UNSTABLE
   let run = {
     env: $node_env
     action_id: $action_id

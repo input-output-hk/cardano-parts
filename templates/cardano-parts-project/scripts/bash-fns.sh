@@ -10,6 +10,11 @@ load_cardano_defaults() {
   fi
 }
 
+# Load in the caller first so nested just invocations inherit the cache.
+cardano_networks() {
+  jq -er 'keys[]' <<< "$CARDANO_ENV_DEFAULTS"
+}
+
 use_cardano_ng() {
   [[ ${UNSTABLE:-${CARDANO_DEFAULT_UNSTABLE:-false}} == true && ${USE_SHELL_BINS:-} != true ]]
 }
@@ -27,12 +32,17 @@ set_cardano_tools() {
   local defaults
   load_cardano_defaults || return 1
   defaults=$(jq -er --arg network "$1" '
-    .[$network] | [.UNSTABLE, .UNSTABLE_LIB, .UNSTABLE_MITHRIL, .UNSTABLE_DBSYNC]
-    | if all(.[]; type == "boolean") then @tsv else error("Missing tool defaults for " + $network) end
+    if has($network) then .[$network]
+    else error("Unknown environment \($network). Supported: \(keys | join(", "))") end
+    | if (.magic | type) != "number" then
+        error("Missing network magic for \($network). Update cardano-parts and reload the devShell.")
+      else . end
+    | [.magic, .UNSTABLE, .UNSTABLE_LIB, .UNSTABLE_MITHRIL, .UNSTABLE_DBSYNC]
+    | if all(.[1:][]; type == "boolean") then @tsv else error("Missing tool defaults for " + $network) end
   ' <<< "$CARDANO_ENV_DEFAULTS") || return 1
   # Only show-tool-defaults reads the DB Sync selection. It is fixed by Nix.
   # shellcheck disable=SC2034
-  read -r CARDANO_DEFAULT_UNSTABLE CARDANO_DEFAULT_UNSTABLE_LIB CARDANO_DEFAULT_UNSTABLE_MITHRIL CARDANO_DBSYNC_NG <<< "$defaults"
+  read -r CARDANO_DEFAULT_MAGIC CARDANO_DEFAULT_UNSTABLE CARDANO_DEFAULT_UNSTABLE_LIB CARDANO_DEFAULT_UNSTABLE_MITHRIL CARDANO_DBSYNC_NG <<< "$defaults"
   export CARDANO_DEFAULT_UNSTABLE CARDANO_DEFAULT_UNSTABLE_LIB CARDANO_DEFAULT_UNSTABLE_MITHRIL
   select_cardano_binaries
 }

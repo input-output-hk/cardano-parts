@@ -17,7 +17,8 @@ in {
       cardanoLibNg = localFlake.cardano-parts.pkgs.special.cardanoLibNg system;
       opsLib = localFlake.cardano-parts.lib.opsLib pkgs;
 
-      environmentDefaults = opsLib.mkEnvironmentDefaults localFlake.cardano-parts.lib.environmentDefaults "ENV";
+      networks = localFlake.cardano-parts.lib.environmentDefaults;
+      environmentDefaults = opsLib.mkEnvironmentDefaults networks "ENV";
       cfgPkgs = config.cardano-parts.pkgs;
       stdPkgs = with pkgs; [age coreutils fd jq moreutils sops];
 
@@ -2680,13 +2681,13 @@ in {
             if [ -n "''${USE_GUARDRAILS:-}" ]; then
               if [ -z "''${SCRIPT_FILE:-}" ] && [ -z "''${SCRIPT_FILE_URL:-}" ]; then
                 case "$TESTNET_MAGIC" in
-                  764824073)
+                  ${toString networks.mainnet.magic})
                     SCRIPT_FILE_URL="https://book.play.dev.cardano.org/environments/mainnet/guardrails-script.plutus"
                     ;;
-                  1)
+                  ${toString networks.preprod.magic})
                     SCRIPT_FILE_URL="https://book.play.dev.cardano.org/environments/preprod/guardrails-script.plutus"
                     ;;
-                  2)
+                  ${toString networks.preview.magic})
                     SCRIPT_FILE_URL="https://book.play.dev.cardano.org/environments/preview/guardrails-script.plutus"
                     ;;
                   *)

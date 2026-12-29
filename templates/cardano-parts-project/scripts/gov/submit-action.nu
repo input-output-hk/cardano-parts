@@ -3,14 +3,7 @@
 # Unknown flags are forwarded verbatim to `governance action <action>`.
 # Default: build + sign; --dry-run only plans; --submit opts into submission.
 # Guide: docs/explain/submit-action.md
-const networks = {
-  mainnet: "764824073"
-  preprod: "1"
-  preview: "2"
-  dijkstra: "6"
-  leios: "164"
-  demo: "42"
-}
+use ../lib/cardano-env.nu cardano-network
 const actions = {
   pparams: "create-protocol-parameters-update"
   info: "create-info"
@@ -139,10 +132,7 @@ def --wrapped main [
     print (help main)
     return
   }
-  let extra = $env.EXTRA_ENV_MAGIC? | default '{}' | from json
-  let magics = $networks | merge $extra
-  if $node_env not-in ($magics | columns) { fail $"Unknown environment: ($node_env)" }
-  let magic = $magics | get $node_env | into string
+  let magic = cardano-network $node_env --extras | get magic
   if ($env.TESTNET_MAGIC? | default '' | into string) != $magic {
     fail $"Source the ($node_env) node environment first: source <\(just set-default-cardano-env ($node_env)\)"
   }

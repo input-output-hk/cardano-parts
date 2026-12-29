@@ -35,37 +35,22 @@ templateRepo := env_var_or_default("TEMPLATE_REPO","cardano-parts")
 templateUrl := "https://raw.githubusercontent.com/input-output-hk/" + templateRepo + "/" + templateBranch + "/templates/cardano-parts-project"
 
 # Common code
-checkEnv := '''
-  TESTNET_MAGIC="${2:-""}"
-''' + checkEnvWithoutOverride + '''
-  # Allow a magic override if the just recipe optional var is provided
-  if ! [ -z "${TESTNET_MAGIC:-}" ]; then
-    MAGIC="$TESTNET_MAGIC"
-  fi
-'''
-
 checkEnvWithoutOverride := '''
   ENV="${1:-}"
+  source scripts/bash-fns.sh
+  set_cardano_tools "$ENV"
+  MAGIC="$CARDANO_DEFAULT_MAGIC"
+'''
 
-  if ! [[ "$ENV" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$|^demo$|^leios$ ]]; then
-    >&2 echo "Error: only node environments for demo, dijkstra, leios, mainnet, preprod and preview are supported"
-    >&2 echo "Usage: just set-default-cardano-env <env>"
-    exit 1
-  fi
+# A positional magic overrides the selected network, never a previously sourced value.
+checkEnv := checkEnvWithoutOverride + '''
+  MAGIC="${2:-$MAGIC}"
+'''
 
-  if [ "$ENV" = "mainnet" ]; then
-    MAGIC="764824073"
-  elif [ "$ENV" = "preprod" ]; then
-    MAGIC="1"
-  elif [ "$ENV" = "preview" ]; then
-    MAGIC="2"
-  elif [ "$ENV" = "dijkstra" ]; then
-    MAGIC="6"
-  elif [ "$ENV" = "leios" ]; then
-    MAGIC="164"
-  elif [ "$ENV" = "demo" ]; then
-    MAGIC="42"
-  fi
+allEnvs := '''
+  source scripts/bash-fns.sh
+  load_cardano_defaults
+  networks=$(cardano_networks)
 '''
 
 checkSshConfig := '''
@@ -324,9 +309,6 @@ dbsync-prep ENV HOST ACCTS="501":
   set -euo pipefail
   {{checkEnvWithoutOverride}}
 
-  source scripts/bash-fns.sh
-  set_cardano_tools "$ENV"
-
   network_args=(--testnet-magic "$MAGIC")
   if [[ "$ENV" == mainnet ]]; then
     network_args=()
@@ -427,9 +409,6 @@ dedelegate-pools ENV *IDXS=null:
   if [[ "$ENV" == preview ]]; then
     ERA="${ERA_CMD:-$(jq -re .era <<< "$TIP" | tr '[:upper:]' '[:lower:]')}"
   fi
-
-  source scripts/bash-fns.sh
-  set_cardano_tools "$ENV"
 
   echo
   read -p "Press any key to start de-delegating {{ENV}} faucet pool delegations for stake key indexes {{IDXS}}" -n 1 -r -s
@@ -566,15 +545,16 @@ nix-store-pin PATH:
 query-tip-all:
   #!/usr/bin/env bash
   set -euo pipefail
+  {{allEnvs}}
   QUERIED=0
-  for i in mainnet preprod preview dijkstra demo leios; do
-    TIP=$(just query-tip $i 2>&1) && {
+  while IFS= read -r i; do
+    TIP=$(just query-tip "$i" 2>&1) && {
       echo "Environment: $i"
       echo "$TIP"
       echo
       QUERIED=$((QUERIED + 1))
     }
-  done
+  done <<< "$networks"
   [ "$QUERIED" = "0" ] && echo "No environments running." || true
 
 # Query the current envs tip
@@ -584,11 +564,8 @@ query-tip ENV TESTNET_MAGIC=null:
   {{checkEnv}}
   {{stateDir}}
 
-  source scripts/bash-fns.sh
-  set_cardano_tools "$ENV"
-
-  eval "$CARDANO_CLI" latest query tip \
-    --socket-path "$STATEDIR/node-{{ENV}}.socket" \
+  "$CARDANO_CLI" latest query tip \
+    --socket-path "$STATEDIR/node-$ENV.socket" \
     --testnet-magic "$MAGIC"
 
 # Save the cluster bootstrap ssh key
@@ -634,36 +611,48 @@ save-ssh-config:
   $key.values.content | (parse --regex '(?ms)(.*)\n').capture0 | to text | save --force .ssh_config
   chmod 0600 .ssh_config
 
-# Set the shell's node connection and tool defaults for a network
-set-default-cardano-env ENV TESTNET_MAGIC=null:
+# Set the shell's node connection and tool defaults. Append --json for Nushell.
+set-default-cardano-env ENV TESTNET_MAGIC=null FORMAT=null:
   #!/usr/bin/env bash
   set -euo pipefail
-  # Propagate failures through source <(...) instead of sourcing an empty file.
-  trap 'echo "return 1"' EXIT
+  json=false
+  if [[ "${2:-}" == --json && -z "${3:-}" ]]; then
+    json=true
+    set -- "$1"
+  elif [[ "${3:-}" == --json ]]; then
+    json=true
+  else
+    # Propagate failures through source <(...) instead of sourcing an empty file.
+    trap 'echo "return 1"' EXIT
+  fi
   {{checkEnv}}
+  if [[ ! "$MAGIC" =~ ^[0-9]+$ || ( -n "${3:-}" && "$3" != --json ) ]]; then
+    echo "Usage: just set-default-cardano-env <env> [magic] [--json]" >&2
+    exit 1
+  fi
   {{stateDir}}
 
-  # The log and socket file may not exist immediately upon node startup, so only check for the pid file
-  if ! [ -s "$STATEDIR/node-{{ENV}}.pid" ]; then
-    >&2 echo "Error: Environment {{ENV}} does not appear to be running as $STATEDIR/node-{{ENV}}.pid does not exist"
+  # Only the PID file is guaranteed to exist immediately after startup.
+  if [[ ! -s "$STATEDIR/node-$ENV.pid" ]]; then
+    echo "Error: missing $STATEDIR/node-$ENV.pid. Is $ENV running?" >&2
     exit 1
   fi
 
-  source scripts/bash-fns.sh
-  set_cardano_tools "$ENV"
-
   ln -sfv "$STATEDIR/node-$ENV.socket" node.socket >&2
   ln -sfv "$STATEDIR/node-$ENV.log" node.log >&2
-  >&2 echo ""
-  >&2 echo "To set environment variables in your shell, run:"
-  >&2 echo "  source <(just set-default-cardano-env \"{{ENV}}\")"
-
-  trap - EXIT
-  printf 'export CARDANO_NODE_SOCKET_PATH=%q\n' "$PWD/node.socket"
-  printf 'export CARDANO_NODE_NETWORK_ID=%q\nexport TESTNET_MAGIC=%q\n' "$MAGIC" "$MAGIC"
-  printf 'export CARDANO_DEFAULT_UNSTABLE=%q\n' "$CARDANO_DEFAULT_UNSTABLE"
-  printf 'export CARDANO_DEFAULT_UNSTABLE_LIB=%q\n' "$CARDANO_DEFAULT_UNSTABLE_LIB"
-  printf 'export CARDANO_DEFAULT_UNSTABLE_MITHRIL=%q\n' "$CARDANO_DEFAULT_UNSTABLE_MITHRIL"
+  export CARDANO_NODE_SOCKET_PATH="$PWD/node.socket" CARDANO_NODE_NETWORK_ID="$MAGIC" TESTNET_MAGIC="$MAGIC"
+  vars=(CARDANO_NODE_SOCKET_PATH CARDANO_NODE_NETWORK_ID TESTNET_MAGIC
+        CARDANO_DEFAULT_UNSTABLE CARDANO_DEFAULT_UNSTABLE_LIB CARDANO_DEFAULT_UNSTABLE_MITHRIL)
+  if [[ "$json" == true ]]; then
+    jq -n --args '$ARGS.positional | map({key: ., value: $ENV[.]}) | from_entries' "${vars[@]}"
+  else
+    echo "To set environment variables in your shell, run:" >&2
+    echo "  source <(just set-default-cardano-env \"$ENV\")" >&2
+    trap - EXIT
+    for var in "${vars[@]}"; do
+      printf 'export %s=%q\n' "$var" "${!var}"
+    done
+  fi
 
 # Show local tool selections with current overrides for one or all networks
 show-tool-defaults ENV="":
@@ -673,7 +662,7 @@ show-tool-defaults ENV="":
   load_cardano_defaults
   networks="${1:-}"
   if [[ -z "$networks" ]]; then
-    networks=$(jq -er 'keys[]' <<< "$CARDANO_ENV_DEFAULTS")
+    networks=$(cardano_networks)
   fi
 
   row() { printf '%-12s %-16s %-10s %-14s %-18s %s\n' "$@"; }
@@ -870,13 +859,11 @@ start-node ENV:
   set -euo pipefail
   {{stateDir}}
 
-  if ! [[ "{{ENV}}" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$|^leios$ ]]; then
-    echo "Error: only node environments for mainnet, preprod, preview, dijkstra and leios are supported for start-node recipe"
+  {{checkEnvWithoutOverride}}
+  if [[ "$ENV" == demo ]]; then
+    echo "The demo environment is managed separately from start-node." >&2
     exit 1
   fi
-
-  source scripts/bash-fns.sh
-  set_cardano_tools "{{ENV}}"
 
   # Stop any existing running local node env for a clean restart
   just stop-node "{{ENV}}"
@@ -922,15 +909,18 @@ start-node ENV:
   echo "Node started for {{ENV}}"
   echo ""
   echo "Set up your shell environment with:"
-  echo "  source <(just set-default-cardano-env \"{{ENV}}\")"
+  echo "  source <(just set-default-cardano-env \"$ENV\")"
+  echo "Nushell:"
+  echo "  just set-default-cardano-env $ENV --json | from json | load-env"
 
 # Stop all local nodes
 stop-all:
   #!/usr/bin/env bash
   set -euo pipefail
-  for i in mainnet preprod preview dijkstra demo leios; do
-    just stop-node $i
-  done
+  {{allEnvs}}
+  while IFS= read -r i; do
+    just stop-node "$i"
+  done <<< "$networks"
 
 # Stop a local node for a specific env
 stop-node ENV:
@@ -938,10 +928,10 @@ stop-node ENV:
   set -euo pipefail
   {{stateDir}}
 
-  if [ -f "$STATEDIR/node-{{ENV}}.pid" ]; then
-    echo "Stopping cardano-node for envrionment {{ENV}}"
-    kill $(< "$STATEDIR/node-{{ENV}}.pid") 2> /dev/null || true
-    rm -f "$STATEDIR/node-{{ENV}}.pid" "$STATEDIR/node-{{ENV}}.socket"
+  if [ -f "$STATEDIR/node-$1.pid" ]; then
+    echo "Stopping cardano-node for environment $1"
+    kill "$(< "$STATEDIR/node-$1.pid")" 2> /dev/null || true
+    rm -f "$STATEDIR/node-$1.pid" "$STATEDIR/node-$1.socket"
   fi
 
 # Clone a cardano-parts template

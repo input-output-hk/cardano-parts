@@ -29,7 +29,8 @@ flake @ {inputs, ...}: {
       isDbsyncNg = defaults.UNSTABLE_DBSYNC;
       isMithrilNg = defaults.UNSTABLE_MITHRIL;
       isNodeNg = defaults.UNSTABLE;
-      magic = getMagic env;
+      magic = assert lib.assertMsg (defaults.magic == genesisMagic env) "Network magic for ${env} differs from the pinned Byron genesis";
+        toString defaults.magic;
     });
 
     envVer = env: binCfg:
@@ -50,7 +51,7 @@ flake @ {inputs, ...}: {
     toHyphen = s: replaceStrings ["_"] ["-"] s;
     toUnderscore = s: replaceStrings ["-"] ["_"] s;
 
-    getMagic = env: toString (fromJSON (readFile (envs env).${toUnderscore env}.nodeConfig.ByronGenesisFile)).protocolConsts.protocolMagic;
+    genesisMagic = env: (fromJSON (readFile (envs env).${toUnderscore env}.nodeConfig.ByronGenesisFile)).protocolConsts.protocolMagic;
 
     # The common state dir will be generic and relative since
     # we may run this from any consuming repository stored at
