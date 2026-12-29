@@ -497,7 +497,7 @@ in
           wallet = upstream "github:cardano-foundation/cardano-wallet/b13cf08f7c8c3e59c408eaaf4307a71972e00e66";
           credentials = upstream "github:IntersectMBO/credential-manager/ba221bd081bb3f3377ed86c14db800fc6ebb7d9b";
           mithril = upstream "github:input-output-hk/mithril/bf2724d8e4f000b01814c84dbceb0ab25dca714c"; # 2650.0
-          mithril-ng = upstream "github:input-output-hk/mithril/b89d2a52455a46bfe1457e8277814e734923b653";
+          mithril-ng = upstream "github:input-output-hk/mithril/bfea0f420bda76043b80daf202757953d684e32d"; # 2652.0-preview
           metadata = upstream "github:input-output-hk/offchain-metadata-tools/91eba72d6e5e3b17cd49f625c9546f2c82df5a65";
 
           inherit (packagesFor "blockperf") blockperf;
