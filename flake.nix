@@ -76,7 +76,7 @@
     # versioning of the release and pre-release (-ng) dbsync
     # definitions found in flakeModule/pkgs.nix.
     cardano-db-sync-schema = {
-      url = "github:IntersectMBO/cardano-db-sync/13.9.0.0";
+      url = "github:IntersectMBO/cardano-db-sync?ref=refs/tags/13.9.0.1";
       flake = false;
     };
 
@@ -95,7 +95,7 @@
     };
 
     cardano-db-sync-service = {
-      url = "github:IntersectMBO/cardano-db-sync/13.9.0.0";
+      url = "github:IntersectMBO/cardano-db-sync?ref=refs/tags/13.9.0.1";
       flake = false;
     };
 

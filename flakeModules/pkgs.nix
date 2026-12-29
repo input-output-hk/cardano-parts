@@ -489,7 +489,7 @@ in
           upstream = ref: (builtins.getFlake ref).packages.${system};
           addresses = upstream "github:IntersectMBO/cardano-addresses/b7387a1395e23e96f41ce07828e8a0ee32279bfb"; # 4.2.0
           census = upstream "github:input-output-hk/cardano-census/14fdac6050e2b0ce9926baaa9c2780ef7c46018e";
-          dbsync = upstream "github:IntersectMBO/cardano-db-sync/c49b7268a2f33ed0eb2e3341ad8fa15005fddfad"; # 13.9.0.0
+          dbsync = upstream "github:IntersectMBO/cardano-db-sync/6658252301aa9472f3d7a0ca32e0b66654b54089"; # 13.9.0.1
           dbsync-ng = upstream "github:IntersectMBO/cardano-db-sync/6f455ba9f7bad6037702cf45771bc758376c26e9"; # preview-12
           node-release = upstream "github:IntersectMBO/cardano-node/206291115de9cc2c6661827e60748468062f421b"; # 11.2.4
           node-pre-release = upstream "github:IntersectMBO/cardano-node/3d11801b2dbec354dfcd66943981f553a6b0093b"; # 12.0.1
