@@ -54,7 +54,7 @@
         else floor f;
 
       offChainTable = let
-        # This approach will match both sancho tagged versions and release versions properly whereas using pkg.version won't
+        # Extract the numeric version from both tagged builds and releases.
         dbsyncPkgName = config.services.cardano-db-sync.package.name;
         match' = match ''^[^[:d:]]+([[:d:]]+\.[[:d:]]+\.[[:d:]]+\.[[:d:]]+).*$'' dbsyncPkgName;
         dbsyncVersion =

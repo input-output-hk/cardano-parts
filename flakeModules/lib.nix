@@ -51,7 +51,6 @@
           preprod = stable;
           preview = next // {UNSTABLE_MITHRIL = false;};
           dijkstra = stable;
-          sanchonet = next;
           leios = stable // {UNSTABLE_LIB = true;};
           demo = next;
         };

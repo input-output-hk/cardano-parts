@@ -31,6 +31,5 @@ in {
     (mkDivergenceAlert {env = "mainnet";})
     (mkDivergenceAlert {env = "preprod";})
     (mkDivergenceAlert {env = "preview";})
-    (mkDivergenceAlert {env = "sanchonet";})
   ];
 }

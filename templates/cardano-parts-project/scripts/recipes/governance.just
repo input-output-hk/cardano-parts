@@ -9,8 +9,8 @@ query-gov-action-status ENV ACTION_ID ACTION_IDX:
   set -euo pipefail
   {{checkEnvWithoutOverride}}
 
-  if ! [[ "$ENV" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$|^demo$|^sanchonet$|^leios$ ]]; then
-    echo "Error: only node environments for mainnet, preprod, preview, dijkstra, demo, sanchonet and leios are supported"
+  if ! [[ "$ENV" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$|^demo$|^leios$ ]]; then
+    echo "Error: only node environments for mainnet, preprod, preview, dijkstra, demo and leios are supported"
     exit 1
   fi
 
@@ -905,8 +905,8 @@ vote ENV ACTION_ID ACTION_IDX *ARGS:
   set -euo pipefail
   {{checkEnvWithoutOverride}}
 
-  if ! [[ "$ENV" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$|^leios$|^demo$|^sanchonet$ ]]; then
-    echo "Error: only node environments for mainnet, preprod, preview, dijkstra, leios, demo and sanchonet are supported"
+  if ! [[ "$ENV" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$|^leios$|^demo$ ]]; then
+    echo "Error: only node environments for mainnet, preprod, preview, dijkstra, leios and demo are supported"
     exit 1
   fi
 
@@ -922,8 +922,8 @@ vote-with-pool ENV POOL ACTION_ID ACTION_IDX VOTE:
   set -euo pipefail
   {{checkEnvWithoutOverride}}
 
-  if ! [[ "$ENV" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$|^demo$|^sanchonet$|^leios$ ]]; then
-    echo "Error: only node environments for mainnet, preprod, preview, dijkstra, demo, sanchonet and leios are supported"
+  if ! [[ "$ENV" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$|^demo$|^leios$ ]]; then
+    echo "Error: only node environments for mainnet, preprod, preview, dijkstra, demo and leios are supported"
     exit 1
   fi
 

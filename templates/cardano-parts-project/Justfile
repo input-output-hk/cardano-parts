@@ -47,8 +47,8 @@ checkEnv := '''
 checkEnvWithoutOverride := '''
   ENV="${1:-}"
 
-  if ! [[ "$ENV" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$|^demo$|^leios$|^sanchonet$ ]]; then
-    >&2 echo "Error: only node environments for demo, dijkstra, leios, mainnet, preprod, preview and sanchonet are supported"
+  if ! [[ "$ENV" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$|^demo$|^leios$ ]]; then
+    >&2 echo "Error: only node environments for demo, dijkstra, leios, mainnet, preprod and preview are supported"
     >&2 echo "Usage: just set-default-cardano-env <env>"
     exit 1
   fi
@@ -59,8 +59,6 @@ checkEnvWithoutOverride := '''
     MAGIC="1"
   elif [ "$ENV" = "preview" ]; then
     MAGIC="2"
-  elif [ "$ENV" = "sanchonet" ]; then
-    MAGIC="4"
   elif [ "$ENV" = "dijkstra" ]; then
     MAGIC="6"
   elif [ "$ENV" = "leios" ]; then
@@ -407,8 +405,8 @@ dedelegate-pools ENV *IDXS=null:
   set -euo pipefail
   {{checkEnvWithoutOverride}}
 
-  if ! [[ "$ENV" =~ ^dijkstra$|^leios$|^preprod$|^preview$|^sanchonet$ ]]; then
-    echo "Error: only node environments for preprod, preview, dijkstra, leios and sanchonet are supported"
+  if ! [[ "$ENV" =~ ^dijkstra$|^leios$|^preprod$|^preview$ ]]; then
+    echo "Error: only node environments for preprod, preview, dijkstra and leios are supported"
     exit 1
   fi
 
@@ -569,7 +567,7 @@ query-tip-all:
   #!/usr/bin/env bash
   set -euo pipefail
   QUERIED=0
-  for i in mainnet preprod preview dijkstra demo leios sanchonet; do
+  for i in mainnet preprod preview dijkstra demo leios; do
     TIP=$(just query-tip $i 2>&1) && {
       echo "Environment: $i"
       echo "$TIP"
@@ -872,8 +870,8 @@ start-node ENV:
   set -euo pipefail
   {{stateDir}}
 
-  if ! [[ "{{ENV}}" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$|^leios$|^sanchonet$ ]]; then
-    echo "Error: only node environments for mainnet, preprod, preview, dijkstra, leios and sanchonet are supported for start-node recipe"
+  if ! [[ "{{ENV}}" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$|^leios$ ]]; then
+    echo "Error: only node environments for mainnet, preprod, preview, dijkstra and leios are supported for start-node recipe"
     exit 1
   fi
 
@@ -930,7 +928,7 @@ start-node ENV:
 stop-all:
   #!/usr/bin/env bash
   set -euo pipefail
-  for i in mainnet preprod preview dijkstra demo leios sanchonet; do
+  for i in mainnet preprod preview dijkstra demo leios; do
     just stop-node $i
   done
 
@@ -1074,8 +1072,8 @@ truncate-chain ENV SLOT LEDGER_TYPE="in-mem":
   [ -n "${DEBUG:-}" ] && set -x
   {{stateDir}}
 
-  if ! [[ "{{ENV}}" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$|^sanchonet$ ]]; then
-    echo "Error: only node environments for mainnet, preprod, preview, dijkstra and sanchonet are supported for truncate-chain recipe"
+  if ! [[ "{{ENV}}" =~ ^mainnet$|^preprod$|^preview$|^dijkstra$ ]]; then
+    echo "Error: only node environments for mainnet, preprod, preview and dijkstra are supported for truncate-chain recipe"
     exit 1
   fi
 

@@ -7,7 +7,6 @@ const networks = {
   mainnet: "764824073"
   preprod: "1"
   preview: "2"
-  sanchonet: "4"
   dijkstra: "6"
   leios: "164"
   demo: "42"

@@ -22,7 +22,7 @@ flake @ {inputs, ...}: {
 
     # Only these networks have process-compose stacks. The packages and
     # configs are selected at evaluation time, before the stack is launched.
-    envBinCfgs = lib.genAttrs ["mainnet" "preprod" "preview" "dijkstra" "sanchonet"] (env: let
+    envBinCfgs = lib.genAttrs ["mainnet" "preprod" "preview" "dijkstra"] (env: let
       defaults = flake.config.flake.cardano-parts.lib.environmentDefaults.${env};
     in {
       isCardanoLibNg = defaults.UNSTABLE_LIB;
@@ -686,20 +686,17 @@ flake @ {inputs, ...}: {
       run-process-compose-dbsync-preprod = mkDbsyncStack "preprod";
       run-process-compose-dbsync-preview = mkDbsyncStack "preview";
       run-process-compose-dbsync-dijkstra = mkDbsyncStack "dijkstra";
-      run-process-compose-dbsync-sanchonet = mkDbsyncStack "sanchonet";
       run-process-compose-node-stack = mkNodeStack;
 
       test-process-compose-node-mainnet = mkNodeTestStack "mainnet";
       test-process-compose-node-preprod = mkNodeTestStack "preprod";
       test-process-compose-node-preview = mkNodeTestStack "preview";
       test-process-compose-node-dijkstra = mkNodeTestStack "dijkstra";
-      test-process-compose-node-sanchonet = mkNodeTestStack "sanchonet";
 
       test-process-compose-dbsync-mainnet = mkDbsyncTestStack "mainnet";
       test-process-compose-dbsync-preprod = mkDbsyncTestStack "preprod";
       test-process-compose-dbsync-preview = mkDbsyncTestStack "preview";
       test-process-compose-dbsync-dijkstra = mkDbsyncTestStack "dijkstra";
-      test-process-compose-dbsync-sanchonet = mkDbsyncTestStack "sanchonet";
 
       test-process-compose-node-mithril-mainnet = mkNodeMithrilTestStack "mainnet";
       test-process-compose-node-mithril-preprod = mkNodeMithrilTestStack "preprod";

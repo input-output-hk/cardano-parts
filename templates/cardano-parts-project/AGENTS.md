@@ -9,7 +9,7 @@ A deployment of a Cardano cluster: NixOS machine configs (colmena), opentofu/AWS
 infrastructure, and sops-encrypted secrets, driven through `just` recipes.
 
 Supported node environments: `mainnet`, `preprod`, `preview`, `dijkstra`, `leios`,
-`sanchonet`, `demo`.
+`demo`.
 
 ## Operating the cluster
 
