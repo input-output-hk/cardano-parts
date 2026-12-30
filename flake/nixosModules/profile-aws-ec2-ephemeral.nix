@@ -7,6 +7,7 @@
 #   config.services.aws.ec2.ephemeral.enablePostMountService
 #   config.services.aws.ec2.ephemeral.fsOpts
 #   config.services.aws.ec2.ephemeral.fsType
+#   config.services.aws.ec2.ephemeral.hasEphemeral
 #   config.services.aws.ec2.ephemeral.label
 #   config.services.aws.ec2.ephemeral.mountPoint
 #   config.services.aws.ec2.ephemeral.postMountScript
@@ -508,6 +509,17 @@
           NOTE: Changing to a file system other than ext2, xfs or zfs will
           require extending the nixos module code to support the new
           filesystem(s).
+        '';
+      };
+
+      hasEphemeral = mkOption {
+        type = bool;
+        readOnly = true;
+        default = hasEphemeral;
+        description = ''
+          Whether this profile expects NVMe instance storage for the configured
+          EC2 instance type. Use this in assertions for workloads that require
+          instance storage. Device discovery runs separately at boot.
         '';
       };
 
