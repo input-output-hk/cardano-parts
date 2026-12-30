@@ -47,6 +47,15 @@ checkEnv := checkEnvWithoutOverride + '''
   MAGIC="${2:-$MAGIC}"
 '''
 
+cardanoEnvHint := '''
+  env_cmd="just set-default-cardano-env $ENV${2:+ $2}"
+  echo "Bash" >&2
+  echo "  source <($env_cmd)" >&2
+  echo "Nushell" >&2
+  echo "  $env_cmd --json | from json | load-env" >&2
+  echo >&2
+'''
+
 allEnvs := '''
   source scripts/bash-fns.sh
   load_cardano_defaults
@@ -646,8 +655,10 @@ set-default-cardano-env ENV TESTNET_MAGIC=null FORMAT=null:
   if [[ "$json" == true ]]; then
     jq -n --args '$ARGS.positional | map({key: ., value: $ENV[.]}) | from_entries' "${vars[@]}"
   else
-    echo "To set environment variables in your shell, run:" >&2
-    echo "  source <(just set-default-cardano-env \"$ENV\")" >&2
+    # Skip the hint when another shell or recipe consumes the exports.
+    if [[ -t 1 ]]; then
+      {{cardanoEnvHint}}
+    fi
     trap - EXIT
     for var in "${vars[@]}"; do
       printf 'export %s=%q\n' "$var" "${!var}"
@@ -908,10 +919,7 @@ start-node ENV:
     nohup setsid nix run .#run-cardano-node &> "$STATEDIR/node-{{ENV}}.log" & echo $! > "$STATEDIR/node-{{ENV}}.pid" &
   echo "Node started for {{ENV}}"
   echo ""
-  echo "Set up your shell environment with:"
-  echo "  source <(just set-default-cardano-env \"$ENV\")"
-  echo "Nushell:"
-  echo "  just set-default-cardano-env $ENV --json | from json | load-env"
+  {{cardanoEnvHint}}
 
 # Stop all local nodes
 stop-all:
