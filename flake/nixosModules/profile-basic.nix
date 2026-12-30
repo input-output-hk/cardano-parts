@@ -116,7 +116,7 @@
             procps
             ripgrep
             rsync
-            ssm-session-manager-plugin
+            self'.packages.ssm-session-manager-plugin
             smem
             ssh-to-age
             sops
