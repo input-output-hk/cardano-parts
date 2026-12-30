@@ -18,6 +18,11 @@
 #      left, upstream template file on the right - edit the local file
 #      directly and save. The tool is $TEMPLATE_TO_PROJECT_DIFF_CMD if set, else
 #      $DIFFPROG, else `nvim -d`, invoked as: <tool> <local-file> <template-file>
+#      The template file is opened read-only in vim-like tools, and with any
+#      tool an edit to it is reported as an error at the end.
+#   4. Print each file's result with the number of the last upstream commit
+#      (vs <ref>) touching it, then those commits' subjects by number, for
+#      reuse when committing here.
 #
 # The upstream path may be the cardano-parts repo root or its
 # templates/cardano-parts-project directory (the TEMPLATE_PATH convention).
@@ -108,10 +113,50 @@ def last-commit [file: string, template_dir: path, ref: string] {
   let subject = if $subject == "" { "(uncommitted)" } else { $subject }
   if ($subject | str length) > 80 { ($subject | str substring 0..<80) + "..." } else { $subject }
 }
+# Print the per-file results, each numbered with the last commit touching the
+# file (as in the curation list), then the numbered commits' subjects, for
+# grouping and describing the resulting commits. A trailing "..." marks a
+# message with more lines than shown.
+# Unchanged files and declined copies have nothing to commit, so they get no
+# number.
+# Numbers are arbitrary, counting up from 0 in oldest-first commit order.
+def print-summary [summary: list<any>, template_dir: path, ref: string] {
+  let rows = ($summary | each {|row|
+    $row | insert hash (
+      if $row.result == "unchanged" or $row.detail == "copy declined" { "" } else {
+        do { ^git -C $template_dir log -1 --no-color --format=%H $"($ref)..HEAD" -- $row.file } | complete | get stdout | str trim
+      }
+    )
+  })
+  let commits = (
+    do { ^git -C $template_dir log --reverse --topo-order --no-color --format=%H $"($ref)..HEAD" } | complete | get stdout | lines | where {|hash| $hash in $rows.hash} | enumerate
+  )
+  print ($rows | each {|row|
+    let number = ($commits | where item == $row.hash | get index | get 0?)
+    {
+      file: $row.file
+      result: $row.result
+      detail: $row.detail
+      commit: ($number | default "-")
+    }
+  } | table --index false)
+  if ($commits | is-empty) { return }
+  # Laid out by hand: a nu table would wrap and pad the messages, spoiling copies
+  print ""
+  print "commit  hash      message"
+  for commit in $commits {
+    let message_lines = (^git -C $template_dir log -1 --no-color --format=%B $commit.item | str trim | lines)
+    let subject = ($message_lines | get 0? | default "")
+    let message = if ($message_lines | length) > 1 { $"($subject) ..." } else { $subject }
+    print $"($commit.index | fill --alignment right --width 6)  ($commit.item | str substring 0..<8)  ($message)"
+  }
+  print ""
+  print "Show a full message with: git log -1 --format=%B <hash>"
+}
 # Copy new files into this repo and open each remaining file pair in a
 # two-pane diff editor, editing the local file directly - changes land
 # immediately, with no patch/apply step.
-def pairwise-diff [curated_files: list<string>, template_dir: path] {
+def pairwise-diff [curated_files: list<string>, template_dir: path, ref: string] {
   # Tool lookup order: explicit override, then the conventional two-pane diff
   # program variable (as used by pacdiff and friends), then nvim -d
   let diff_cmd = (
@@ -122,10 +167,24 @@ def pairwise-diff [curated_files: list<string>, template_dir: path] {
     ] | each {|candidate| $candidate | str trim} | where {|candidate| $candidate != ""} | first
   )
   let diff_cmd_parts = ($diff_cmd | split row " " | where $it != "")
+  # Lock the template side's buffer when the tool is a vim; other tools have no
+  # common read-only flag, so they rely on the hash check after each file
+  let lock_args = if ($diff_cmd_parts | first | path basename) in [
+    "nvim"
+    "vim"
+    "vi"
+    "gvim"
+    "vimdiff"
+    "nvimdiff"
+    "gvimdiff"
+  ] {
+    ["-c", "call setbufvar(bufnr(argv(1)), '&modifiable', 0) | call setbufvar(bufnr(argv(1)), '&readonly', 1)"]
+  } else { [] }
   let total_count = ($curated_files | length)
   print $"Pairwise diff of ($total_count) files with '($diff_cmd)': local left, template right."
   print "Edit the local pane, then save and quit \(:wqa) for the next file; quit with an error \(:cq) to abort."
   mut summary = []
+  mut wrongly_edited = []
   for entry in ($curated_files | enumerate) {
     let file = $entry.item
     let template_file = ($template_dir | path join $file)
@@ -146,13 +205,17 @@ def pairwise-diff [curated_files: list<string>, template_dir: path] {
       continue
     }
     let hash_before = (open --raw $file | hash sha256)
+    let source_hash_before = (side-hash $template_file)
     print $"[($entry.index + 1)/($total_count)] ($file)"
     let editor_succeeded = (try {
-      run-external ($diff_cmd_parts | first) ...($diff_cmd_parts | skip 1) $file $template_file
+      run-external ($diff_cmd_parts | first) ...($diff_cmd_parts | skip 1) ...$lock_args $file $template_file
       true
     } catch {
       false
     })
+    if (side-hash $template_file) != $source_hash_before {
+      $wrongly_edited = ($wrongly_edited | append $file)
+    }
     if not $editor_succeeded {
       $summary = ($summary | append {file: $file, result: "aborted", detail: "editor exited with an error"})
       break
@@ -173,7 +236,7 @@ def pairwise-diff [curated_files: list<string>, template_dir: path] {
     $summary = ($summary | append $file_result)
   }
   print ""
-  print $summary
+  print-summary $summary $template_dir $ref
   let unvisited_count = ($total_count - ($summary | length))
   if $unvisited_count > 0 {
     print $"($unvisited_count) files not visited due to abort."
@@ -181,9 +244,19 @@ def pairwise-diff [curated_files: list<string>, template_dir: path] {
   if ($summary | where result in ["copied", "modified"] | length) > 0 {
     print "Review the local changes with: git diff   \(then git add -p)"
   }
+  if ($wrongly_edited | is-not-empty) {
+    let bar = ("" | fill --character "!" --width 78)
+    print $"\n(ansi red_bold)($bar)"
+    print "ERROR: WRONG FILE EDITED"
+    print "These template files changed during this run, but should only be read from:"
+    for file in $wrongly_edited { print $"  ($template_dir | path expand | path join $file)" }
+    print "The edits were left in place. Move or undo them by hand."
+    print $"($bar)(ansi reset)"
+  }
   if ($summary | where result == "aborted" | length) > 0 {
     error make --unspanned {msg: "Aborted: editor exited with an error."}
   }
+  if ($wrongly_edited | is-not-empty) { exit 1 }
 }
 def main [
   upstream: string = "no-path-given"  # path to the upstream cardano-parts repo (or its template dir)
@@ -352,5 +425,5 @@ def main [
     print "No files selected; nothing to do."
     return
   }
-  pairwise-diff $curated_files $template_dir
+  pairwise-diff $curated_files $template_dir $ref
 }
