@@ -6,7 +6,11 @@ with self.lib; let
   enabledMachineNames = attrNames (filterAttrs (_: v: v.config.cardano-parts.perNode.meta.enableAlertCount) self.nixosConfigurations);
   enabledMachineCount = toString (length enabledMachineNames);
 
-  logCount = range: ''sum by (instance) (count_over_time({job="systemd-journal"}${range}))'';
+  # Count only systemd's own lines (init.scope) as the host heartbeat. Timers
+  # keep it at 300+ lines per 15m on every host, whatever the node logs.
+  # Counting every journal line made this group's cost scale with cardano-node
+  # log volume, reaching 50s of its 60s interval under leios load.
+  logCount = range: ''sum by (instance) (count_over_time({job="systemd-journal", systemd_unit="init.scope"}${range}))'';
 in {
   namespace = "cardano-parts-integrations";
   name = "cardano-parts";
@@ -41,7 +45,7 @@ in {
     # - LogQL count_over_time returns an empty vector, not zero, for a dead
     #   stream, so a plain `< 1` threshold can never fire; `offset ... unless`
     #   turns "had logs then, none now" into a per-instance result instead.
-    # - Every host emits journal lines at least minutely, so 15m of absence is
+    # - Every host emits systemd lines at least minutely, so 15m of absence is
     #   a real outage, not a quiet host. With for = 15m at a 1m interval,
     #   notification lands ~30m after the last log line; the 15m pending
     #   period also rides out Loki's occasional intermittent empty query
@@ -76,7 +80,7 @@ in {
       labels = {severity = "page";};
       annotations = {
         summary = "Machines are missing from Loki log flow.";
-        description = "${enabledMachineCount} machines are expected to be delivering logs to Loki, but only {{ $value }} are. Check loki_log_flow_stopped alerts for recently silent machines, or diff the instance label values of `sum by (instance) (count_over_time({job=\"systemd-journal\"}[15m]))` against colmena.nix for machines silent beyond the 6h lookback.";
+        description = "${enabledMachineCount} machines are expected to be delivering logs to Loki, but only {{ $value }} are. Check loki_log_flow_stopped alerts for recently silent machines, or diff the instance label values of `sum by (instance) (count_over_time({job=\"systemd-journal\", systemd_unit=\"init.scope\"}[15m]))` against colmena.nix for machines silent beyond the 6h lookback.";
       };
     }
   ];
