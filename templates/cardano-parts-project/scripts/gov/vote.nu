@@ -46,9 +46,10 @@
 # vote rationale); an unclassifiable/unfetchable doc only warns.
 #
 # Submission is opt-in: by default the tool builds + signs and writes the signed
-# tx(s) to the working dir WITHOUT submitting. Pass --submit to submit (still
-# prompts per tx unless --yes is also given). --dry-run discovers + prompts +
-# reports the plan but builds nothing.
+# tx(s) to the working dir WITHOUT submitting. With --submit, each run saves
+# its signed transactions under workbench/gov-votes/ before prompting (unless
+# --yes skips the prompt). A saved file alone does not prove submission.
+# --dry-run reports the plan without saving signed transactions.
 #
 # By default only CC members whose hot credential is currently MemberAuthorized
 # and Active on-chain (per committee-state) are offered, so retired/never-hot
@@ -265,7 +266,7 @@ def require-synced [run: record]: nothing -> nothing {
 def submit-and-watch [run: record, signed: string]: nothing -> nothing {
   let cli = $run.cli
   let txid = (^$cli $run.era transaction txid --tx-file $signed | from json | get txhash)
-  print $"Submitting (ansi green)($signed)(ansi reset) with txid ($txid)..."
+  print $"Submitting transaction ($txid)..."
   ^$cli $run.era transaction submit --testnet-magic $run.magic --tx-file $signed
   mut exists = true
   while $exists {
@@ -294,27 +295,33 @@ def vote-counts [action]: nothing -> record { {
     $action.stakePoolVotes? | default {} | columns | length
   )
 } }
+# Keep repeat votes separate, even for the same action and voters.
+def vote-output-dir [run: record]: nothing -> string {
+  if not $run.submit or $run.dry_run { return (pwd) }
+  let root = (pwd) | path join workbench gov-votes
+  mkdir $root
+  let stamp = date now | format date '%Y%m%dT%H%M%S'
+  let action = $"($run.action_id)#($run.action_idx)"
+  mktemp --directory --tmpdir-path $root $"($run.env)-($action)-($stamp)-XXXXXXXX"
+}
 # Build/sign artifact review + optional submit.
 def review-and-submit [run: record, label: string, signed: string]: nothing -> nothing {
   let cli = $run.cli
   print $"\n(ansi green_bold)── ($label) ──(ansi reset)"
+  # Preserve only the signed transaction. Decrypted keys stay in $run.tmp.
+  let slug = $label | str downcase | str replace --all --regex '[^a-z0-9]+' '-' | str trim --char '-'
+  let dest = $run.output_dir | path join $"vote-($run.env)-($slug).txsigned"
+  cp $signed $dest
   print "Transaction debug view:"
   ^$cli debug transaction view --tx-file $signed
-  print ""
-  # Submission is opt-in: without --submit we only build + sign. The signed tx
-  # lives in the temp dir that cleanup removes, so copy it to the working dir
-  # (it contains no secrets) and point the operator there.
+  print $"  Signed tx: (ansi green)($dest)(ansi reset)"
   if not $run.submit {
-    let slug = ($label | str downcase | str replace --all --regex '[^a-z0-9]+' '-' | str trim --char '-')
-    let dest = ((pwd) | path join $"vote-($run.env)-($slug).txsigned")
-    cp $signed $dest
     print $"(ansi yellow)Built and signed; not submitting \(pass --submit to submit\).(ansi reset)"
-    print $"  Signed tx: (ansi green)($dest)(ansi reset)"
     print $"  Submit later with: ($cli) ($run.era) transaction submit --testnet-magic ($run.magic) --tx-file ($dest)"
     return
   }
   if not (ask-yn $"Submit ($label) to the ($run.env) network?" true $run.yes) {
-    print $"(ansi yellow)Skipped submitting ($label).(ansi reset) Signed tx: ($signed)"
+    print $"(ansi yellow)Skipped submitting ($label).(ansi reset) Signed tx: ($dest)"
     return
   }
   let before = (gov-action-state $run)
@@ -673,7 +680,7 @@ def main [
   --cli: string = ""          # Override the cardano-cli binary (default: auto)
   --orch-warn-ada: int = 10   # Warn when an orchestrator-CC payment address balance is below this many ADA
   --include-inactive-cc       # Offer CC members even if their hot credential is not currently active on-chain
-  --submit                    # Submit the assembled tx(s) (still prompts unless --yes); default is build+sign only
+  --submit                    # Save signed copies under workbench/gov-votes/ and prompt to submit unless --yes. Default builds and signs in the working directory.
   --yes                       # Auto-confirm submit prompts (only meaningful with --submit)
   --dry-run                   # Discover, prompt and report the plan; build nothing
 ]: nothing -> nothing {
@@ -735,6 +742,7 @@ def main [
       return
     }
     print $"\n(ansi green_bold)Selected ($total) vote\(s\).(ansi reset)"
+    let run = $run | insert output_dir (vote-output-dir $run)
     # 1) One combined tx for everything combinable.
     let combined = (assemble-combined $run $sel)
     if ($combined | is-not-empty) {
