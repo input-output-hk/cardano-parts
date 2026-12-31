@@ -9,7 +9,7 @@
 #
 # Tips:
 #   * This module relays requests from a mithril-signer to the mithril network aggregator using a forward proxy
-{
+{inputs, ...}: {
   flake.nixosModules.profile-mithril-relay = {
     config,
     lib,
@@ -48,6 +48,15 @@
     };
 
     config = {
+      # Trafficserver 9 is marked broken in nixpkgs 26.11 as it requires the
+      # removed legacy pcre. Use the last NixOS 26.05 build until nixpkgs updates
+      # to a working release or the relay migrates to another forward proxy.
+      nixpkgs.overlays = [
+        (_: prev: {
+          inherit (inputs.nixpkgs-2605.legacyPackages.${prev.stdenv.hostPlatform.system}) trafficserver;
+        })
+      ];
+
       networking.firewall = {
         extraCommands = "iptables -t filter -I nixos-fw -i ${cfg.interface} -p tcp -m tcp -s ${cfg.signerIp} --dport ${toString cfg.proxyPort} -j nixos-fw-accept";
         extraStopCommands = "iptables -t filter -D nixos-fw -i ${cfg.interface} -p tcp -m tcp -s ${cfg.signerIp} --dport ${toString cfg.proxyPort} -j nixos-fw-accept || true";

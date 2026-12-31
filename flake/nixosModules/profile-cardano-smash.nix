@@ -52,7 +52,10 @@ flake: {
       cfgNode = config.services.cardano-node;
       cfgSmash = config.services.smash;
     in {
-      imports = [flake.config.flake.nixosModules.module-nginx-vhost-exporter];
+      imports = [
+        flake.config.flake.nixosModules.module-nginx-vhost-exporter
+        flake.config.flake.nixosModules.module-varnish
+      ];
 
       key = ./profile-cardano-smash.nix;
 

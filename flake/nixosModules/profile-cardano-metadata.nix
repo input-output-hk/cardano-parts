@@ -64,7 +64,10 @@ flake: {
       cfgSrv = config.services.metadata-server;
       cfgSync = config.services.metadata-sync;
     in {
-      imports = [flake.config.flake.nixosModules.module-nginx-vhost-exporter];
+      imports = [
+        flake.config.flake.nixosModules.module-nginx-vhost-exporter
+        flake.config.flake.nixosModules.module-varnish
+      ];
 
       key = ./profile-cardano-metadata.nix;
 

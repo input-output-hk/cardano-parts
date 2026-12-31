@@ -158,10 +158,10 @@
           # fewer rotation boundaries, hence far fewer such wedges. Kept moderate
           # to avoid slow journalctl seeks; SystemKeepFree (15% default) still
           # guards the filesystem, so SystemMaxUse acts only as a ceiling.
-          journald.extraConfig = mkDefault ''
-            SystemMaxUse=4G
-            SystemMaxFileSize=512M
-          '';
+          journald.settings.Journal = {
+            SystemMaxUse = mkDefault "4G";
+            SystemMaxFileSize = mkDefault "512M";
+          };
 
           # Local standby ops collector: netdata keeps recent high-resolution
           # host metrics queryable on the machine itself (default web UI on

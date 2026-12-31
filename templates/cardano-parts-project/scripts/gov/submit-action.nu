@@ -143,14 +143,8 @@ def --wrapped main [
   let uses_guardrails = $command in [create-protocol-parameters-update, create-treasury-withdrawal]
   if not $uses_guardrails {
     let unused = [
-      {
-        flag: '--guardrails-file'
-        value: $guardrails_file
-      }
-      {
-        flag: '--guardrails-redeemer'
-        value: $guardrails_redeemer
-      }
+      {flag: '--guardrails-file', value: $guardrails_file}
+      {flag: '--guardrails-redeemer', value: $guardrails_redeemer}
     ] | where {|option| $option.value | is-not-empty } | get flag
     if ($unused | is-not-empty) {
       print --stderr $"WARNING: ($unused | str join ', ') ignored: guardrails are not applicable to ($action)."
@@ -284,7 +278,7 @@ def --wrapped main [
       # Choose ADA-only inputs: avoid spending tokens, inline datums or reference scripts.
       let available = $utxos | transpose txin output | where {|u|
         ($u.output.value | columns) == [lovelace] and ($u.output.inlineDatum? | is-empty) and ($u.output.datumhash? | is-empty) and ($u.output.referenceScript? | is-empty)
-      } | sort-by { |u| $u.output.value.lovelace }
+      } | sort-by {|u| $u.output.value.lovelace }
       if ($available | is-empty) { fail "No plain ADA funding UTxO available." }
       let candidates = $available | where {|u| $u.output.value.lovelace > ($deposit | into int) }
       if ($candidates | is-empty) { fail "No single plain ADA UTxO can cover the deposit plus fees; consolidate/refill the payer." }
@@ -301,7 +295,7 @@ def --wrapped main [
       }
       # Let the CLI calculate actual fees and minimum change, rather than
       # reserving an arbitrary fee buffer that might skip a sufficient input.
-      mut funding = null
+      mut funding: any = null
       for candidate in $candidates {
         mut collateral_args = []
         if ($guard | is-not-empty) {
@@ -358,7 +352,15 @@ def --wrapped main [
       print $"\nSaved: ($output)\nAction ID: ($txid)#0"
       print $"\nSubmit this signed transaction \(Bash\):\n($submit_command)\n"
       if $submit {
-        let confirmed = if $yes { true } else { (input $"Submit to ($node_env), locking ($deposit) lovelace? [y/N] " | str trim | str downcase) in [y, yes] }
+        let confirmed = if $yes {
+          true
+        } else {
+          (
+            input $"Submit to ($node_env), locking ($deposit) lovelace? [y/N] "
+            | str trim
+            | str downcase
+          ) in [y, yes]
+        }
         if $confirmed {
           ^$cli $era transaction submit ...$net --tx-file $signed
           $report | str replace 'built and signed; not submitted' 'submission accepted by node; on-chain confirmation pending' | save --force $report_path

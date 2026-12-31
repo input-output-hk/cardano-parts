@@ -31,6 +31,7 @@
 # Changes are left unstaged for review with `git diff` / `git add -p`.
 const EXCLUDES_NAME = ".template-to-project.excludes"
 const REVIEWED_NAME = ".template-to-project.reviewed"
+
 const STATUSES = [
   "M"
   "N"
@@ -42,9 +43,9 @@ const STATUSES = [
 # Resolve the editor, honoring flags embedded in $EDITOR (e.g. "code --wait").
 # Returns false when the editor exits non-zero so callers can abort.
 def edit-file [file: path] {
-  let editor = ($env.EDITOR? | default "" | str trim)
+  let editor = $env.EDITOR? | default "" | str trim
   let editor = if $editor == "" { "nvim" } else { $editor }
-  let editor_parts = ($editor | split row " " | where $it != "")
+  let editor_parts = $editor | split row " " | where $it != ""
   try {
     run-external ($editor_parts | first) ...($editor_parts | skip 1) $file
     true
@@ -53,9 +54,9 @@ def edit-file [file: path] {
   }
 }
 def classify [file: string, template_dir: path] {
-  let template_file = ($template_dir | path join $file)
-  let template_file_exists = ($template_file | path exists)
-  let local_file_exists = ($file | path exists)
+  let template_file = $template_dir | path join $file
+  let template_file_exists = $template_file | path exists
+  let local_file_exists = $file | path exists
   # Symlinks (e.g. .claude/skills -> ../.ai/skills) can't be diffed as files and
   # point at content synced via its own path; skip so the differ never hashes or
   # opens a symlink whose target is a directory (which crashes it).
@@ -74,11 +75,7 @@ def classify [file: string, template_dir: path] {
   let dirty = ($local_file_exists and (
     do { ^git status --porcelain -- $file } | complete | get stdout | str trim | is-not-empty
   ))
-  {
-    file: $file
-    status: $status
-    dirty: $dirty
-  }
+  {file: $file, status: $status, dirty: $dirty}
 }
 # Content hash of one side of a file pair, or "-" when that side is absent
 def side-hash [file: path] {
@@ -91,7 +88,7 @@ def side-hash [file: path] {
 def load-reviewed [state_file: path] {
   if not ($state_file | path exists) { return [] }
   open --raw $state_file | lines | where {|line| ($line | str trim) != "" and not ($line | str starts-with "#")} | each {|line|
-    let fields = ($line | split row --number 3 " ")
+    let fields = $line | split row --number 3 " "
     if ($fields | length) == 3 {
       {project: ($fields | get 0), template: ($fields | get 1), file: ($fields | get 2)}
     }
@@ -102,7 +99,14 @@ def save-reviewed [state_file: path, records: list<any>] {
     rm --force $state_file
     return
   }
-  ["# template-to-project reviewed files: <project sha256> <template sha256> <path>", "# Each file stays hidden until either copy changes. Delete this file to reset."] | append ($records | sort-by file | each {|record| $"($record.project) ($record.template) ($record.file)"}) | str join "\n" | $"($in)\n" | save -f $state_file
+  [
+    "# template-to-project reviewed files: <project sha256> <template sha256> <path>"
+    "# Each file stays hidden until either copy changes. Delete this file to reset."
+  ] | append (
+    $records
+    | sort-by file
+    | each {|record| $"($record.project) ($record.template) ($record.file)"}
+  ) | str join "\n" | $"($in)\n" | save -f $state_file
 }
 # Subject of the last upstream branch commit (vs <ref>) touching the file - a
 # hint for grouping pulled changes into discrete local commits.
@@ -132,7 +136,7 @@ def print-summary [summary: list<any>, template_dir: path, ref: string] {
     do { ^git -C $template_dir log --reverse --topo-order --no-color --format=%H $"($ref)..HEAD" } | complete | get stdout | lines | where {|hash| $hash in $rows.hash} | enumerate
   )
   print ($rows | each {|row|
-    let number = ($commits | where item == $row.hash | get index | get 0?)
+    let number = $commits | where item == $row.hash | get index | get 0?
     {
       file: $row.file
       result: $row.result
@@ -145,8 +149,12 @@ def print-summary [summary: list<any>, template_dir: path, ref: string] {
   print ""
   print "commit  hash      message"
   for commit in $commits {
-    let message_lines = (^git -C $template_dir log -1 --no-color --format=%B $commit.item | str trim | lines)
-    let subject = ($message_lines | get 0? | default "")
+    let message_lines = (
+      ^git -C $template_dir log -1 --no-color --format=%B $commit.item
+      | str trim
+      | lines
+    )
+    let subject = $message_lines | get 0? | default ""
     let message = if ($message_lines | length) > 1 { $"($subject) ..." } else { $subject }
     print $"($commit.index | fill --alignment right --width 6)  ($commit.item | str substring 0..<8)  ($message)"
   }
@@ -166,7 +174,7 @@ def pairwise-diff [curated_files: list<string>, template_dir: path, ref: string]
       "nvim -d"
     ] | each {|candidate| $candidate | str trim} | where {|candidate| $candidate != ""} | first
   )
-  let diff_cmd_parts = ($diff_cmd | split row " " | where $it != "")
+  let diff_cmd_parts = $diff_cmd | split row " " | where $it != ""
   # Lock the template side's buffer when the tool is a vim; other tools have no
   # common read-only flag, so they rely on the hash check after each file
   let lock_args = if ($diff_cmd_parts | first | path basename) in [
@@ -178,25 +186,36 @@ def pairwise-diff [curated_files: list<string>, template_dir: path, ref: string]
     "nvimdiff"
     "gvimdiff"
   ] {
-    ["-c", "call setbufvar(bufnr(argv(1)), '&modifiable', 0) | call setbufvar(bufnr(argv(1)), '&readonly', 1)"]
+    [
+      "-c"
+      "call setbufvar(bufnr(argv(1)), '&modifiable', 0) | call setbufvar(bufnr(argv(1)), '&readonly', 1)"
+    ]
   } else { [] }
-  let total_count = ($curated_files | length)
+  let total_count = $curated_files | length
   print $"Pairwise diff of ($total_count) files with '($diff_cmd)': local left, template right."
   print "Edit the local pane, then save and quit \(:wqa) for the next file; quit with an error \(:cq) to abort."
   mut summary = []
   mut wrongly_edited = []
   for entry in ($curated_files | enumerate) {
     let file = $entry.item
-    let template_file = ($template_dir | path join $file)
+    let template_file = $template_dir | path join $file
     if not ($template_file | path exists) {
-      $summary = ($summary | append {file: $file, result: "skipped", detail: "deleted upstream; remove the local file manually if desired"})
+      $summary = (
+        $summary
+        | append {file: $file, result: "skipped", detail: "deleted upstream; remove the local file manually if desired"}
+      )
       continue
     }
     if not ($file | path exists) {
       # New to this repo: no diff to resolve, offer to copy it over
-      let answer = (input $"[($entry.index + 1)/($total_count)] ($file) - new to this repo; copy? [Y/n] ")
+      let answer = (
+        input $"[($entry.index + 1)/($total_count)] ($file) - new to this repo; copy? [Y/n] "
+      )
       if ($answer | str downcase | str starts-with "n") {
-        $summary = ($summary | append {file: $file, result: "skipped", detail: "copy declined"})
+        $summary = (
+          $summary
+          | append {file: $file, result: "skipped", detail: "copy declined"}
+        )
         continue
       }
       mkdir ($file | path dirname)
@@ -204,7 +223,7 @@ def pairwise-diff [curated_files: list<string>, template_dir: path, ref: string]
       $summary = ($summary | append {file: $file, result: "copied", detail: ""})
       continue
     }
-    let hash_before = (open --raw $file | hash sha256)
+    let hash_before = open --raw $file | hash sha256
     let source_hash_before = (side-hash $template_file)
     print $"[($entry.index + 1)/($total_count)] ($file)"
     let editor_succeeded = (try {
@@ -217,27 +236,22 @@ def pairwise-diff [curated_files: list<string>, template_dir: path, ref: string]
       $wrongly_edited = ($wrongly_edited | append $file)
     }
     if not $editor_succeeded {
-      $summary = ($summary | append {file: $file, result: "aborted", detail: "editor exited with an error"})
+      $summary = (
+        $summary
+        | append {file: $file, result: "aborted", detail: "editor exited with an error"}
+      )
       break
     }
     let file_result = if (open --raw $file | hash sha256) == $hash_before {
-      {
-        file: $file
-        result: "unchanged"
-        detail: ""
-      }
+      {file: $file, result: "unchanged", detail: ""}
     } else {
-      {
-        file: $file
-        result: "modified"
-        detail: ""
-      }
+      {file: $file, result: "modified", detail: ""}
     }
     $summary = ($summary | append $file_result)
   }
   print ""
   print-summary $summary $template_dir $ref
-  let unvisited_count = ($total_count - ($summary | length))
+  let unvisited_count = $total_count - ($summary | length)
   if $unvisited_count > 0 {
     print $"($unvisited_count) files not visited due to abort."
   }
@@ -245,7 +259,7 @@ def pairwise-diff [curated_files: list<string>, template_dir: path, ref: string]
     print "Review the local changes with: git diff   \(then git add -p)"
   }
   if ($wrongly_edited | is-not-empty) {
-    let bar = ("" | fill --character "!" --width 78)
+    let bar = "" | fill --character "!" --width 78
     print $"\n(ansi red_bold)($bar)"
     print "ERROR: WRONG FILE EDITED"
     print "These template files changed during this run, but should only be read from:"
@@ -282,12 +296,12 @@ def main [
   }
   # Template file paths relative to the upstream repo root, e.g.
   # "templates/cardano-parts-project/", for stripping from git diff output
-  let show_prefix_result = (do { ^git -C $template_dir rev-parse --show-prefix } | complete)
+  let show_prefix_result = do { ^git -C $template_dir rev-parse --show-prefix } | complete
   if $show_prefix_result.exit_code != 0 {
     print -e $"($template_dir) is not inside a git checkout of cardano-parts."
     exit 1
   }
-  let template_path_prefix = ($show_prefix_result.stdout | str trim)
+  let template_path_prefix = $show_prefix_result.stdout | str trim
   # This repo declares its never-pulled paths in an excludes file
   let excludes_file = $EXCLUDES_NAME
   let exclude_patterns = if ($excludes_file | path exists) {
@@ -304,38 +318,42 @@ def main [
   }
   # The excludes file itself is never pulled; pathspecs are relative to the
   # template dir since git runs with -C into it
-  let exclude_pathspecs = ($exclude_patterns | append $EXCLUDES_NAME | each {|pattern| ":(exclude)" + $pattern})
+  let exclude_pathspecs = (
+    $exclude_patterns
+    | append $EXCLUDES_NAME
+    | each {|pattern| ":(exclude)" + $pattern}
+  )
   let changed_files = (
     ^git -C $template_dir diff --name-only $ref -- "." ...$exclude_pathspecs | lines | where {|line| ($line | str trim) != ""} | each {|line| $line | str replace $template_path_prefix ""}
   )
-  let excluded_count = (($all_changed_files | length) - ($changed_files | length))
+  let excluded_count = ($all_changed_files | length) - ($changed_files | length)
   print $"Classifying ($changed_files | length) changed files against this repo..."
-  let classified_files = ($changed_files | each {|file| classify $file $template_dir})
-  let identical_count = ($classified_files | where status == "I" | length)
-  let noop_count = ($classified_files | where status == "X" | length)
-  let symlink_count = ($classified_files | where status == "L" | length)
+  let classified_files = $changed_files | each {|file| classify $file $template_dir}
+  let identical_count = $classified_files | where status == "I" | length
+  let noop_count = $classified_files | where status == "X" | length
+  let symlink_count = $classified_files | where status == "L" | length
   # Files marked reviewed on an earlier run stay hidden while both copies
   # still hash as they did when marked
-  let state_file = ($env.PWD | path join $REVIEWED_NAME)
+  let state_file = $env.PWD | path join $REVIEWED_NAME
   let reviewed_records = (load-reviewed $state_file)
   let status_sort_order = {M: 0, N: 1, D: 2}
   let candidates = (
     $classified_files | where status in ["M", "N", "D"] | sort-by {|entry| $status_sort_order | get $entry.status} | each {|entry|
       let project_hash = (side-hash $entry.file)
-      let template_hash = (side-hash ($template_dir | path join $entry.file))
-      let reviewed = ($reviewed_records | any {|record| $record.file == $entry.file and $record.project == $project_hash and $record.template == $template_hash})
+      let template_hash = side-hash ($template_dir | path join $entry.file)
+      let reviewed = $reviewed_records | any {|record| $record.file == $entry.file and $record.project == $project_hash and $record.template == $template_hash}
       $entry | insert project_hash $project_hash | insert template_hash $template_hash | insert reviewed $reviewed | insert commit (last-commit $entry.file $template_dir $ref)
     }
   )
-  let list_entries = ($candidates | where {|entry| not $entry.reviewed})
-  let reviewed_entries = ($candidates | where {|entry| $entry.reviewed})
+  let list_entries = $candidates | where {|entry| not $entry.reviewed}
+  let reviewed_entries = $candidates | where {|entry| $entry.reviewed}
   if ($candidates | is-empty) {
     print "Nothing to pull: all upstream changes are excluded, already in this repo, or no-ops."
     return
   }
   # --- Step 1: curate the file list ---------------------------------------
   let temp_dir = (mktemp --directory --tmpdir "template-to-project.XXXXXX")
-  let list_file = ($temp_dir | path join "1-file-list")
+  let list_file = $temp_dir | path join "1-file-list"
   let skip_notes = ([
     (if $excluded_count > 0 {
       $"#   ($excluded_count) matched by ($EXCLUDES_NAME) in this repo"
@@ -395,7 +413,7 @@ def main [
   }
   let curated_lines = (
     open --raw $list_file | lines | each {|line| $line | str trim} | where {|line| $line != "" and not ($line | str starts-with "#")} | each {|line|
-        let tokens = ($line | split row --regex '\s+')
+        let tokens = $line | split row --regex '\s+'
         if ($tokens | length) >= 2 and (($tokens | first) in $STATUSES) {
           {status: ($tokens | first), file: ($tokens | get 1)}
         } else {

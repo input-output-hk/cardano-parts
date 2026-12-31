@@ -7,11 +7,11 @@
     with pkgs.python3Packages; {
       packages.ssh-config-json = buildPythonPackage {
         pname = "ssh-config-json";
-        version = "unstable";
+        version = "1.0.1";
         src = pkgs.fetchFromGitHub {
           owner = "tubone24";
           repo = "ssh_config_json";
-          rev = "master";
+          rev = "12c75a0b70835d6b27d89e9d640c2a05a8fe67a9";
           hash = "sha256-XKjOnJw5fCSAjkNpZwz+hdrvdVZLfJezgtFOBBHeP+I=";
         };
 

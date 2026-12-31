@@ -5,8 +5,7 @@
     auth-keys-hub = {
       url = "github:input-output-hk/auth-keys-hub";
       inputs = {
-        # Revisit on NixOS 26.11. auth-keys-hub 0.2.0 fails with Crystal 1.19.1 on 26.05.
-        # nixpkgs.follows = "nixpkgs";
+        nixpkgs.follows = "nixpkgs";
         flake-parts.follows = "flake-parts";
         treefmt-nix.follows = "treefmt-nix";
       };
@@ -27,8 +26,14 @@
       };
     };
 
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
-    nix.url = "github:nixos/nix/2.34-maintenance";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
+    nix.url = "github:nixos/nix/2.36-maintenance";
+
+    # Last NixOS 26.05 pin, only for packages removed or broken in 26.11:
+    #   * varnish: see flake/nixosModules/module-varnish.nix
+    #   * trafficserver: see flake/nixosModules/profile-mithril-relay.nix
+    # Packages used from here receive no updates; remove once migrated.
+    nixpkgs-2605.url = "github:nixos/nixpkgs/cd4ea8d57de16f4810bc5f14207bac45fbf19f67";
 
     opentofu-registry = {
       url = "github:opentofu/registry";

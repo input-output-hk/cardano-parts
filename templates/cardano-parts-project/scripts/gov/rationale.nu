@@ -50,7 +50,9 @@ def blockfrost-project-id [flag: string]: nothing -> string {
     $env.BLOCKFROST_IPFS_PROJECT_ID? | default ""
   } else { $flag } | str trim)
   if ($id | is-empty) {
-    error make --unspanned {msg: "Blockfrost IPFS project id required: pass --project-id or set $env.BLOCKFROST_IPFS_PROJECT_ID"}
+    error make --unspanned {
+      msg: "Blockfrost IPFS project id required: pass --project-id or set $env.BLOCKFROST_IPFS_PROJECT_ID"
+    }
   }
   $id
 }
@@ -70,9 +72,7 @@ def 'main sign' [
   --cli: string = "cardano-cli"    # cardano-cli binary (unused here; kept for symmetry)
 ] {
   if not ($file | path exists) {
-    error make --unspanned {
-      msg: $"Rationale file not found: ($file)"
-    }
+    error make --unspanned {msg: $"Rationale file not found: ($file)"}
   }
   let signed = $"($file).signed"
   let tmp = (mktemp --directory)
@@ -80,11 +80,15 @@ def 'main sign' [
   try {
     # cardano-signer wants the raw skey in a file; rationale-signer.json holds it
     # under .output.skey (same extraction sign-cc-rationale.sh does).
-    let skey_file = ($tmp | path join "rationale-signer.skey")
+    let skey_file = $tmp | path join "rationale-signer.skey"
     # .output.skey may be a bech32 string OR a key-file object ({type,cborHex}).
     # Mirror `jq -r`: write strings raw, objects as JSON, so cardano-signer
     # --secret-key gets the right bytes either way.
-    let skey = (secret-str $"secrets/envs/($node_env)/cc-keys/rationale-signer.json" | from json | get output.skey)
+    let skey = (
+      secret-str $"secrets/envs/($node_env)/cc-keys/rationale-signer.json"
+      | from json
+      | get output.skey
+    )
     (if ($skey | describe | str starts-with "string") { $skey } else {
       $skey | to json
     }) | save --raw --force $skey_file
@@ -93,12 +97,12 @@ def 'main sign' [
     # CIP-100 author name. Treat unset OR blank CC_RATIONALE_AUTHOR the same
     # (nu's `default` only fills null, not ""), so a blank never yields a
     # dangling " for <Env>".
-    let author = ($env.CC_RATIONALE_AUTHOR? | default "" | str trim)
+    let author = $env.CC_RATIONALE_AUTHOR? | default "" | str trim
     # Absent from the environment usually means the script was run directly
     # rather than via `just rationale`, which inherits the deployment config
     # exports; ask just for the value before falling back to the default.
     let author = (if ($author | is-empty) {
-      let res = (do { ^just --evaluate CC_RATIONALE_AUTHOR } | complete)
+      let res = do { ^just --evaluate CC_RATIONALE_AUTHOR } | complete
       if $res.exit_code == 0 {
         $res.stdout | str trim
       } else { "" }
@@ -106,11 +110,13 @@ def 'main sign' [
     if ($author | is-empty) {
       print -e $"(ansi yellow)Warning: CC_RATIONALE_AUTHOR is not set \(and not resolvable via `just --evaluate`\); signing with the generic author \"CC member\". Export CC_RATIONALE_AUTHOR or run via `just rationale`.(ansi reset)"
     }
-    let author = (if ($author | is-empty) { "CC member" } else { $author })
+    let author = if ($author | is-empty) { "CC member" } else { $author }
     print -e $"Signing author: ($author) for ($node_env | str capitalize)"
     # `| ignore` keeps cardano-signer's stdout from polluting `prepare`'s JSON
     # output; the signed doc is written to --out-file regardless.
-    (^cardano-signer sign --cip100 --data-file $file --secret-key $skey_file --author-name $"($author) for ($node_env | str capitalize)" --replace --out-file $signed) | ignore
+    (
+      ^cardano-signer sign --cip100 --data-file $file --secret-key $skey_file --author-name $"($author) for ($node_env | str capitalize)" --replace --out-file $signed
+    ) | ignore
     # Verify the produced witness before trusting it.
     ^cardano-signer verify --cip100 --data-file $signed --json | from json | ignore
     print -e $"Signed + verified -> ($signed)"
@@ -162,11 +168,7 @@ def 'main prepare' [
       print -e $"(ansi green)Verified: gateway hash matches.(ansi reset)"
     }
   }
-  {
-    anchorUrl: $url
-    signedFile: $signed
-    hash: $hash
-  } | to json
+  {anchorUrl: $url, signedFile: $signed, hash: $hash} | to json
 }
 # ─── internals ────────────────────────────────────────────────────────────────
 # Add a file to IPFS via Blockfrost and return the CID. Blockfrost garbage-
@@ -175,26 +177,28 @@ def 'main prepare' [
 # process list.
 def upload-file [file: path, project_id: string, pin: bool] {
   if not ($file | path exists) {
-    error make --unspanned {
-      msg: $"Upload file not found: ($file)"
-    }
+    error make --unspanned {msg: $"Upload file not found: ($file)"}
   }
   let base = (blockfrost-ipfs-url)
   let hdr = $"header = \"project_id: ($project_id)\"\n"
   print -e $"Uploading ($file) to Blockfrost IPFS \(($base)\)..."
-  let resp = ($hdr | ^curl -sS --fail-with-body -K - -X POST -F $"file=@($file)" $"($base)/ipfs/add")
+  let resp = (
+    $hdr
+    | ^curl -sS --fail-with-body -K - -X POST -F $"file=@($file)" $"($base)/ipfs/add"
+  )
   # Blockfrost's add returns a CIDv0 (Qm...) — there is no cid-version option, and
   # v0 is what we want (shortest ipfs:// anchor to fit the Cardano anchor-URL field).
-  let cid = ($resp | from json | get ipfs_hash?)
+  let cid = $resp | from json | get ipfs_hash?
   if ($cid | is-empty) {
-    error make --unspanned {
-      msg: $"Blockfrost IPFS add did not return an ipfs_hash. Response: ($resp)"
-    }
+    error make --unspanned {msg: $"Blockfrost IPFS add did not return an ipfs_hash. Response: ($resp)"}
   }
   if $pin {
     print -e $"Pinning ($cid)..."
-    let pin_resp = ($hdr | ^curl -sS --fail-with-body -K - -X POST $"($base)/ipfs/pin/add/($cid)")
-    let state = ($pin_resp | from json | get state?)
+    let pin_resp = (
+      $hdr
+      | ^curl -sS --fail-with-body -K - -X POST $"($base)/ipfs/pin/add/($cid)"
+    )
+    let state = $pin_resp | from json | get state?
     if ($state | is-empty) {
       print -e $"(ansi yellow)Warning: pin request returned no state. Response: ($pin_resp)(ansi reset)"
     } else {

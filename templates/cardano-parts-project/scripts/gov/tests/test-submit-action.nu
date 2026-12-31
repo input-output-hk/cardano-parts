@@ -42,7 +42,12 @@ def run-tool [
   let invocation = if $prompt_error {
     # A terminal-backed `input` may ignore piped EOF. Simulate the read error
     # without depending on the caller's terminal or Nushell input behavior.
-    let code = 'def input [prompt: string] { error make {msg: "mock confirmation input unavailable"} }; source ' + ($script | to json --raw) + '; main ' + ($args | skip 1 | each {|arg| if $arg starts-with '--' { $arg } else { $arg | to nuon --raw } } | str join ' ')
+    let code = 'def input [prompt: string] { error make {msg: "mock confirmation input unavailable"} }; source ' + ($script | to json --raw) + '; main ' + (
+      $args
+      | skip 1
+      | each {|arg| if $arg starts-with '--' { $arg } else { $arg | to nuon --raw } }
+      | str join ' '
+    )
     [-c, $code]
   } else { $args }
   let result = "" | ^timeout 30s $nu.current-exe --no-config-file ...$invocation | complete
@@ -61,16 +66,21 @@ def hint-args [result: record] {
   assert equal $result.exit_code 0 $result.stderr
   $result.stdout | lines | last | from json
 }
-def state-for [ids: record] { {
-  nextRatifyState: {
-    nextEnactState: {prevGovActionIds: $ids}
+def state-for [ids: record] {
+  {
+    nextRatifyState: {
+      nextEnactState: {prevGovActionIds: $ids}
+    }
+    proposals: []
   }
-  proposals: []
-} }
+}
 def test-dry-run [] {
   run-tool [--dry-run, --max-endorser-block-txs-size, "2000000"] | ignore
   assert (not ("result" | path exists))
-  assert (calls | all {|c| $c.0 != "just" and "build" not-in $c and "sign" not-in $c and "submit" not-in $c })
+  assert (
+    calls
+    | all {|c| $c.0 != "just" and "build" not-in $c and "sign" not-in $c and "submit" not-in $c }
+  )
 }
 def funding-fixture [] {
   {
@@ -105,7 +115,10 @@ def test-smallest-funding [] {
 }
 def test-funding-retries [] {
   funding-fixture
-  {"small#0": "The transaction does not balance in its use of assets. The net balance of the transaction is negative: -200000", "medium#0": "The transaction does balance in its use of ada, however the net balance does not meet the minimum UTxO threshold."} | to json | save build-errors.json
+  {
+    "small#0": "The transaction does not balance in its use of assets. The net balance of the transaction is negative: -200000"
+    "medium#0": "The transaction does balance in its use of ada, however the net balance does not meet the minimum UTxO threshold."
+  } | to json | save build-errors.json
   run-tool | ignore
   let builds = calls | where {|c| "build" in $c and "transaction" in $c }
   assert equal ($builds | each {|c| flag-value $c "--tx-in" }) ["small#0", "medium#0", "largest#0"]
@@ -119,7 +132,12 @@ def test-funding-fatal [] {
   assert (calls | all {|c| "sign" not-in $c and "submit" not-in $c })
 }
 def test-default-build [] {
-  run-tool [--max-endorser-block-txs-size, "2000000", --max-endorser-block-references-size, "308000"] | ignore
+  run-tool [
+    --max-endorser-block-txs-size
+    "2000000"
+    --max-endorser-block-references-size
+    "308000"
+  ] | ignore
   let create = calls | where {|c| "create-protocol-parameters-update" in $c and "--out-file" in $c } | first
   assert equal (flag-value $create "--max-endorser-block-txs-size") "2000000"
   assert equal (flag-value $create "--max-endorser-block-references-size") "308000"
@@ -183,7 +201,14 @@ def test-hint-purposes [] {
   let ids = [PParamUpdate, HardFork, Constitution, Committee] | enumerate | reduce --fold {} {|it, acc|
     $acc | insert $it.item {txId: (($it.index + 1 | into string) | fill -w 64 -c ($it.index + 1 | into string)), govActionIx: $it.index}
   }
-  for case in [[action, purpose]; [create-protocol-parameters-update, PParamUpdate], [create-hardfork, HardFork], [create-constitution, Constitution], [update-committee, Committee], [create-no-confidence, Committee]] {
+  for case in [
+    [action, purpose];
+    [create-protocol-parameters-update, PParamUpdate]
+    [create-hardfork, HardFork]
+    [create-constitution, Constitution]
+    [update-committee, Committee]
+    [create-no-confidence, Committee]
+  ] {
     let args = hint $case.action (state-for $ids) | hint-args $in
     let expected = $ids | get $case.purpose
     assert equal $args.1 $expected.txId
@@ -191,7 +216,10 @@ def test-hint-purposes [] {
   }
 }
 def test-null-and-missing-hint [] {
-  assert equal (hint create-protocol-parameters-update (state-for {PParamUpdate: null}) | hint-args $in) []
+  assert equal (
+    hint create-protocol-parameters-update (state-for {PParamUpdate: null})
+    | hint-args $in
+  ) []
   let result = hint create-protocol-parameters-update {}
   assert ($result.exit_code != 0)
   assert ($result.stderr | str contains "Could not look up a predecessor hint")
@@ -253,10 +281,9 @@ def run-case [test: record] {
       do $test.run
     }
     {ok: true, message: ""}
-  } catch {|err| {
-    ok: false
-    message: $err.msg
-  } }
+  } catch {|err|
+    {ok: false, message: $err.msg}
+  }
   rm --recursive $root
   if $result.ok { print $"PASS ($test.name)" } else { print $"FAIL ($test.name): ($result.message)" }
   $result.ok

@@ -51,6 +51,25 @@
 
       config = {
         boot = {
+          # Kernel: intentionally left at the NixOS 26.11 default, 6.18 LTS, rather
+          # than moving to 7.3 LTS (evaluated 2026-12-31 with 7.3.11, ZFS 2.4.5):
+          #
+          #   * NVMe: 7.3 regressed throughput severely where the IOMMU runs in
+          #     lazy mode (iommu_group type `DMA-FQ`). Not confirmed on our EC2
+          #     instances, but leios needs fast local SSDs. Fixed for 7.5 by
+          #     "iommu/dma: restore flush queue use in dma_iova_destroy()", tagged
+          #     for stable 7.3+, but not confirmed in a 7.3 release yet.
+          #     https://commandlinux.com/news/linux-7-5-fixes-large-nvme-throughput-regression-present-since-linux-7-3
+          #
+          #   * ZFS: on 7.3, browsing <mountpoint>/.zfs/snapshot/<name> fails once
+          #     the dataset has been remounted. Reproduced on 7.3.11, not on 6.18.71.
+          #     Snapshot consumers may then skip silently, as the playground's
+          #     leios-files-nginx does. `mount -t zfs <dataset>@<name>` still works.
+          #     https://github.com/openzfs/zfs/issues/20154
+          #
+          # Revisit once both are fixed in the versions we would deploy. Do not use
+          # linuxPackages_latest: it can be newer than ZFS supports (2.4.5: <= 7.3).
+
           # Mitigate Copy.Fail (CVE-2026-31431) and Dirty Frag and Fragnesia (CVE-2026-43284, CVE-2026-43500, CVE-2026-46300).
           # Safe to remove once kernel has the right patches, likely when cardano-parts updates to nixpkgs 26.05.
           blacklistedKernelModules = [
@@ -111,38 +130,11 @@
           };
         };
 
-        services = {
-          # nginx2root: use a fixed release without updating all of nixpkgs.
-          # https://nginx.org/en/security_advisories.html
-          # Remove once the pinned nginxStable includes the fixes: 1.30.7 or
-          # 1.31.9 (or a later branch). 1.31.0-1.31.8 are still vulnerable.
-          # The nginx module still adds services.nginx.additionalModules (e.g. VTS).
-          nginx.package = mkIf config.services.nginx.enable (mkDefault (
-            let
-              fixed =
-                if versionAtLeast nginxStable.version "1.31.0"
-                then {
-                  version = "1.31.9";
-                  hash = "sha256-oRxe7uLiV/RHjw5kn4SwBAeH0nfS0+UjOVKqa23LgK0=";
-                }
-                else {
-                  version = "1.30.7";
-                  hash = "sha256-JWW1yDcFDpWPcPsPc8SOK8pFQq00n9NW9G+wxyYQvG4=";
-                };
-            in
-              if versionOlder nginxStable.version fixed.version
-              then
-                nginxStable.overrideAttrs (_: {
-                  inherit (fixed) version;
-                  nginxVersion = fixed.version;
-                  src = fetchurl {
-                    url = "https://nginx.org/download/nginx-${fixed.version}.tar.gz";
-                    inherit (fixed) hash;
-                  };
-                })
-              else nginxStable
-          ));
+        # NixOS 26.11 changed the default from strict to loose. Keep dropping
+        # packets which arrive on an interface other than the return route.
+        networking.firewall.checkReversePath = mkDefault "strict";
 
+        services = {
           # Enable the at scheduler
           atd.enable = true;
 

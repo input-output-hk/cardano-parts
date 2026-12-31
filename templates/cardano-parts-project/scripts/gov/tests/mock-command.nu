@@ -28,7 +28,13 @@ def --wrapped main [name: string, ...args: string] {
           syncProgress: ($env.MOCK_SYNC? | default "100.00")
         }
       }
-      protocol-parameters => { do $emit {govActionDeposit: 100000000000, maxEndorserBlockTxsSize: 260000, maxEndorserBlockReferencesSize: 40000} }
+      protocol-parameters => {
+        do $emit {
+          govActionDeposit: 100000000000
+          maxEndorserBlockTxsSize: 260000
+          maxEndorserBlockReferencesSize: 40000
+        }
+      }
       constitution => {
         do $emit {
           script: (if ($env.MOCK_NO_SCRIPT? | default "") == "1" { null } else { "abcd" })
@@ -54,9 +60,7 @@ def --wrapped main [name: string, ...args: string] {
         }
       }
       _ => {
-        error make {
-          msg: $"Unexpected query: ($args)"
-        }
+        error make {msg: $"Unexpected query: ($args)"}
       }
     }
   } else if "policyid" in $args {
@@ -87,8 +91,6 @@ def --wrapped main [name: string, ...args: string] {
     }
     "{}" | save --force (do $value "--out-file")
   } else {
-    error make {
-      msg: $"Unexpected command: ($args)"
-    }
+    error make {msg: $"Unexpected command: ($args)"}
   }
 }

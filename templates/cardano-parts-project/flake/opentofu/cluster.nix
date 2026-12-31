@@ -219,7 +219,7 @@ in {
                 }
                 {
                   name = "tag:version";
-                  values = ["26.05.*"];
+                  values = ["26.11.*"];
                 }
               ];
             };
