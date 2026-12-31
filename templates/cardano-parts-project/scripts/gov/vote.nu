@@ -83,7 +83,7 @@ def select-cli [nenv: string, override: string, --unstable-default]: nothing -> 
 # safe to probe with.
 def detect-era [cli: string, magic: string]: nothing -> string {
   let era = (
-    ^$cli query tip --testnet-magic $magic | from json | get era | str downcase
+    ^$cli query tip --testnet-magic $magic | from json | get era | str lowercase
   )
   if (^$cli $era --help | complete | get exit_code) != 0 {
     error make --unspanned {
@@ -113,7 +113,7 @@ def secret-str [rel: string]: nothing -> string {
 def ask-yn [prompt: string, auto: bool, yes: bool]: nothing -> bool {
   if $auto and $yes { return true }
   let reply = (input $"($prompt) [yN] ")
-  ($reply | str downcase | str trim) in [y, yes]
+  ($reply | str lowercase | str trim) in [y, yes]
 }
 # Prompt for a yes/no/abstain decision, defaulting to `dflt`.
 def ask-decision [who: string, dflt: string] {
@@ -121,7 +121,7 @@ def ask-decision [who: string, dflt: string] {
     let reply = (
       input $"  Decision for (ansi cyan)($who)(ansi reset) [yes/no/abstain] \(default ($dflt)\): "
       | str trim
-      | str downcase
+      | str lowercase
     )
     let val = if ($reply | is-empty) { $dflt } else { $reply }
     if $val in [yes, no, abstain] { return $val }
@@ -322,7 +322,7 @@ def review-and-submit [run: record, label: string, signed: string]: nothing -> n
   let cli = $run.cli
   print $"\n(ansi green_bold)── ($label) ──(ansi reset)"
   # Preserve only the signed transaction. Decrypted keys stay in $run.tmp.
-  let slug = $label | str downcase | str replace --all --regex '[^a-z0-9]+' '-' | str trim --char '-'
+  let slug = $label | str lowercase | str replace --all --regex '[^a-z0-9]+' '-' | str trim --char '-'
   let dest = $run.output_dir | path join $"vote-($run.env)-($slug).txsigned"
   cp $signed $dest
   print "Transaction debug view:"

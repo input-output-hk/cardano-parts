@@ -211,7 +211,7 @@ def pairwise-diff [curated_files: list<string>, template_dir: path, ref: string]
       let answer = (
         input $"[($entry.index + 1)/($total_count)] ($file) - new to this repo; copy? [Y/n] "
       )
-      if ($answer | str downcase | str starts-with "n") {
+      if ($answer | str lowercase | str starts-with "n") {
         $summary = (
           $summary
           | append {file: $file, result: "skipped", detail: "copy declined"}

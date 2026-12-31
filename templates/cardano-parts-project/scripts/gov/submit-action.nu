@@ -176,7 +176,7 @@ def --wrapped main [
   let action_net = if $node_env == 'mainnet' { [--mainnet] } else { [--testnet] }
   let tip = ^$cli query tip ...$net | from json
   if ($tip.syncProgress? | default '0' | into float) < 100 { fail "Node is not fully synced; wait before preparing the action." }
-  let era = $tip.era | str downcase
+  let era = $tip.era | str lowercase
   if $era not-in [conway, dijkstra] { fail $"Unsupported governance era: ($era)" }
   ^$cli $era governance action $command --help | ignore
   let pparams = ^$cli $era query protocol-parameters ...$net | from json
@@ -210,7 +210,7 @@ def --wrapped main [
       if ($doc | get -o body | get -o $field | is-empty) { fail $"Proposal rationale is missing body.($field); use a CIP-108 proposal document." }
     }
     let hash = ^$cli hash anchor-data --file-binary $metadata | str trim
-    if ($anchor_hash | is-not-empty) and ($anchor_hash | str downcase) != $hash { fail "Published rationale does not match --anchor-hash." }
+    if ($anchor_hash | is-not-empty) and ($anchor_hash | str lowercase) != $hash { fail "Published rationale does not match --anchor-hash." }
     if ($rationale_file | is-not-empty) {
       let local_hash = ^$cli hash anchor-data --file-binary $rationale_file | str trim
       if $local_hash != $hash { fail "Published rationale differs from --rationale-file." }
@@ -358,7 +358,7 @@ def --wrapped main [
           (
             input $"Submit to ($node_env), locking ($deposit) lovelace? [y/N] "
             | str trim
-            | str downcase
+            | str lowercase
           ) in [y, yes]
         }
         if $confirmed {
